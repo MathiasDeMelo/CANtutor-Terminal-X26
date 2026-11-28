@@ -1,12 +1,20 @@
 """Flask API for the course planner."""
 
-from flask import Flask, request
+from pathlib import Path
+
+from flask import Flask, request, send_from_directory
 
 from .catalogue import COURSES, subject_for
 from .roadmap import build_roadmap, focus_roadmap
 from .what_if import compare_roadmaps
 
-app = Flask(__name__)
+ROOT = Path(__file__).resolve().parents[1]
+app = Flask(__name__, static_folder=str(ROOT / "static"))
+
+
+@app.get("/")
+def index():
+    return send_from_directory(ROOT / "templates", "index.html")
 
 
 def is_course_list(value):

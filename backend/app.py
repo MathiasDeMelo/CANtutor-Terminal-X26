@@ -262,6 +262,43 @@ def voice_start():
     return {"started": True, "shortcut": label}
 
 
+VOICEOS_LOG = Path.home() / "Library/Logs/VoiceOS/main.log"
+
+
+def voiceos_log_tail(max_bytes=60000):
+    try:
+        with open(VOICEOS_LOG, "rb") as log:
+            log.seek(0, 2)
+            log.seek(max(0, log.tell() - max_bytes))
+            return log.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+@app.post("/api/voice/listen-again")
+def voice_listen_again():
+    """After VoiceOS answers, open the microphone again so the student can keep talking
+    without pressing anything. Waits (up to 25 s) until VoiceOS has finished speaking:
+    its log shows "Turn completed" and then "playback done". Stops if the student pressed Esc."""
+    import time
+    deadline = time.time() + 25
+    while time.time() < deadline:
+        tail = voiceos_log_tail()
+        turn = tail.rfind("Turn completed, session alive for follow-ups")
+        spoken = tail.rfind("pcm playback done")
+        escaped = tail.rfind("Resetting shortcut state (reason: escape)")
+        listening = tail.rfind("Recording started on device")
+        if escaped > turn >= 0:
+            return {"started": False, "reason": "stopped with Esc"}
+        if listening > turn >= 0:
+            return {"started": False, "reason": "already listening"}
+        if turn >= 0 and spoken > turn:
+            time.sleep(0.6)   # let the last word finish
+            return voice_start()
+        time.sleep(0.5)
+    return {"started": False, "reason": "VoiceOS is still talking"}
+
+
 @app.post("/api/plan")
 def plan():
     profile = request.get_json(silent=True)

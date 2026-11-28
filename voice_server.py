@@ -530,7 +530,9 @@ def handle(message):
             "instructions": (
                 "You are a guidance counsellor. As soon as the student mentions their grade, courses "
                 "or what they want to study, call plan_courses with what they said. Never ask "
-                "follow-up or clarifying questions; guess sensibly. Keep answers to two short sentences."
+                "follow-up or clarifying questions; guess sensibly. Keep answers to two short sentences. "
+                "If the student ends with \"I'm done\" or \"that's it\", that just means their sentence is "
+                "finished: act on what they said right away (plan_courses, or what_if for a change)."
             ),
         }
     if method == "ping":

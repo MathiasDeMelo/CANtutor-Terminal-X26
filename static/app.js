@@ -926,6 +926,10 @@ async function pollLatest() {
 
     heardRequest = latest.request;
     showHeard(heardRequest);
+    // Keep the conversation going: when VoiceOS finishes answering, listen again by itself
+    fetch("/api/voice/listen-again", { method: "POST" }).then(r => r.json()).then(result => {
+      if (result.started) voiceStatus.textContent = "🎙️ Listening again – say your next sentence, or press Esc to stop.";
+    }).catch(() => {});
     if (heardRequest.done && !roadmapFromVoice) {
       voiceStatus.textContent = "You're done! Building your roadmap…";
       await drawVoiceRoadmap(heardRequest);   // student said "I'm done" / "build my roadmap"

@@ -217,12 +217,12 @@ a.option { text-decoration: none; }   /* the form card is a link: no underline *
   padding: 120px 24px 48px;
 }
 .form-title { margin: 0 0 8px; font-size: 2rem; font-weight: 500; letter-spacing: -0.02em; }
-.form-hint  { margin: 0 0 28px; color: var(--muted); }
+.form-hint  { margin: 0 0 48px; color: var(--muted); }
 
 /* Wrapper so the dropdown can sit right under the input */
 .search { position: relative; }
 
-#course-search {
+.text-input {
   width: 100%;
   padding: 18px 22px;
   background: var(--surface);
@@ -233,9 +233,9 @@ a.option { text-decoration: none; }   /* the form card is a link: no underline *
   font-family: inherit;
   transition: border-color 0.2s;
 }
-#course-search::placeholder { color: var(--muted); opacity: 0.6; }
-#course-search:focus { outline: none; border-color: var(--accent-1); }
-#course-search:disabled { opacity: 0.5; cursor: not-allowed; }
+.text-input::placeholder { color: var(--muted); opacity: 0.6; }
+.text-input:focus { outline: none; border-color: var(--accent-1); }
+.text-input:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Shown only if the course list can't be loaded */
 .form-status { margin: 12px 0 0; color: var(--red); font-size: 0.9rem; }
@@ -311,3 +311,57 @@ a.option { text-decoration: none; }   /* the form card is a link: no underline *
   cursor: pointer;
 }
 .chip-remove:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+
+/* ---------- Form questions ---------- */
+.field { margin: 0 0 44px; padding: 0; border: none; }   /* border/padding reset: fieldset has them by default */
+.field-label { display: block; margin: 0 0 6px; padding: 0; font-size: 1.1rem; font-weight: 500; color: var(--text); }
+legend.field-label { margin-bottom: 16px; }
+.field-hint { margin: 0 0 14px; color: var(--muted); font-size: 0.9rem; }
+
+/* Grade picker: the real radio button is invisible; the <span> next to it is the box you see */
+.grade-picker { display: flex; gap: 12px; }
+.grade-picker label { position: relative; }
+.grade-picker input { position: absolute; opacity: 0; }
+.grade-picker span {
+  display: block;
+  width: 76px;
+  padding: 16px 0;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+.grade-picker span:hover { border-color: var(--muted); }
+.grade-picker input:checked + span {          /* "+" = the span right after a checked radio */
+  border-color: var(--accent-1);
+  color: var(--accent-1);
+  background: rgba(94, 234, 212, 0.08);
+}
+.grade-picker input:focus-visible + span { outline: 2px solid var(--accent-1); outline-offset: 3px; }
+
+/* "Not sure yet" checkbox */
+.toggle { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); font-size: 0.92rem; cursor: pointer; }
+.toggle input { width: 16px; height: 16px; accent-color: var(--accent-1); }
+
+/* "Build my roadmap" button */
+.primary-btn {
+  padding: 16px 36px;
+  background: var(--accent-1);
+  color: var(--bg);
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s, opacity 0.2s;
+}
+.primary-btn:hover { transform: translateY(-2px); }
+.primary-btn:disabled { opacity: 0.5; cursor: wait; transform: none; }
+
+/* Status line under the button: red for problems (default), grey for good news */
+.form-status.info { color: var(--muted); }

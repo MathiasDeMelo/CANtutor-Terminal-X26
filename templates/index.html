@@ -52,22 +52,54 @@
     </div>
   </section>
 
-  <!-- FORM PAGE: search for courses you've taken. Picked courses show as chips.
-       Not sent anywhere yet – connected to the backend after the merge. -->
+  <!-- FORM PAGE: three questions. "Build my roadmap" sends the answers
+       to POST /api/plan as { grade, completed, interests }. -->
   <section class="form-page" id="form">
-    <h2 class="form-title">Which courses have you taken?</h2>
-    <p class="form-hint">Search by course code or name.</p>
+    <h2 class="form-title">Build your roadmap</h2>
+    <p class="form-hint">Three quick questions.</p>
 
-    <div class="search">
-      <input id="course-search" type="text" autocomplete="off"
-             placeholder="Loading courses…"
-             role="combobox" aria-autocomplete="list"
-             aria-expanded="false" aria-controls="course-suggestions">
-      <ul id="course-suggestions" class="suggestions" role="listbox" hidden></ul>
-    </div>
-    <p id="course-status" class="form-status" role="status" hidden></p>
+    <form id="plan-form" novalidate>
 
-    <ul id="selected-courses" class="chips" aria-label="Courses you've taken"></ul>
+      <!-- 1. Grade: radio buttons styled as big tappable boxes -->
+      <fieldset class="field">
+        <legend class="field-label">What grade are you in?</legend>
+        <div class="grade-picker">
+          <label><input type="radio" name="grade" value="10"><span>10</span></label>
+          <label><input type="radio" name="grade" value="11"><span>11</span></label>
+          <label><input type="radio" name="grade" value="12"><span>12</span></label>
+        </div>
+      </fieldset>
+
+      <!-- 2. Completed courses: search with suggestions, picks show as chips -->
+      <div class="field">
+        <label class="field-label" for="course-search">Which courses have you taken?</label>
+        <p class="field-hint">Search by course code or name.</p>
+        <div class="search">
+          <input id="course-search" class="text-input" type="text" autocomplete="off"
+                 placeholder="Loading courses…"
+                 role="combobox" aria-autocomplete="list"
+                 aria-expanded="false" aria-controls="course-suggestions">
+          <ul id="course-suggestions" class="suggestions" role="listbox" hidden></ul>
+        </div>
+        <p id="course-status" class="form-status" role="status" hidden></p>
+        <ul id="selected-courses" class="chips" aria-label="Courses you've taken"></ul>
+      </div>
+
+      <!-- 3. Goal: what they want to study, or "not sure yet" -->
+      <div class="field">
+        <label class="field-label" for="interests">What do you want to study?</label>
+        <p class="field-hint">For example computer science, math or biology.</p>
+        <input id="interests" class="text-input" type="text" autocomplete="off"
+               placeholder="e.g. computer science">
+        <label class="toggle">
+          <input type="checkbox" id="undecided"> Not sure yet – show me every option
+        </label>
+      </div>
+
+      <button type="submit" id="plan-btn" class="primary-btn">Build my roadmap</button>
+      <p id="plan-status" class="form-status" role="status" hidden></p>
+
+    </form>
   </section>
 
   <script src="../static/app.js"></script>

@@ -214,5 +214,103 @@ searchInput.addEventListener("keydown", event => {
 // Close the dropdown when you click somewhere else
 searchInput.addEventListener("blur", () => setOpen(false));
 
+// ---------- 7b. "What do you want to study?" ----------
+const interestsInput = document.getElementById("interests");
+const undecidedBox = document.getElementById("undecided");
+
+// Ticking "Not sure yet" greys out the text box, since we'll show every option.
+undecidedBox.addEventListener("change", () => {
+  interestsInput.disabled = undecidedBox.checked;
+});
+
+// ---------- 7c. Collect the answers ----------
+// Returns the request body for POST /api/plan, in the agreed shape:
+// { grade: 11, completed: ["ICS3U"], interests: "computer science" }
+// "all" is the backend's word for "show every course" (used when undecided).
+function readForm() {
+  const gradeChoice = document.querySelector('input[name="grade"]:checked');
+  return {
+    grade: gradeChoice ? Number(gradeChoice.value) : null,
+    completed: [...selected],
+    interests: undecidedBox.checked ? "all" : interestsInput.value.trim()
+  };
+}
+
+// ---------- 7d. Send the form to Flask ----------
+const planForm = document.getElementById("plan-form");
+const planButton = document.getElementById("plan-btn");
+const planStatus = document.getElementById("plan-status");
+
+let currentPlan = null;   // the latest roadmap from Flask; drawn on screen in the next step
+
+// kind = "error" (red) or "info" (grey). Empty text hides the line.
+function showPlanStatus(text, kind) {
+  planStatus.textContent = text;
+  planStatus.className = "form-status" + (kind === "info" ? " info" : "");
+  planStatus.hidden = !text;
+}
+
+// Check the answers before sending, so the student gets a clear message
+// instead of an error from the server.
+function findProblem(request) {
+  if (!request.grade) return "Pick your grade first.";
+  if (!request.interests) return "Tell us what you want to study, or tick \"Not sure yet\".";
+  return "";
+}
+
+// POST the answers to /api/plan and return the roadmap.
+// Throws an Error with a friendly message if anything goes wrong.
+async function requestPlan(request) {
+  let response;
+  try {
+    response = await fetch("/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request)
+    });
+  } catch {
+    // fetch itself fails when Flask isn't running at all
+    throw new Error("Can't reach the planner right now. Make sure the backend is running and try again.");
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The planner sent back something unexpected. Please try again.");
+  }
+  if (!response.ok) {
+    // Flask sends { "error": "..." } when the request is wrong
+    throw new Error(data.error || "The planner couldn't build that roadmap.");
+  }
+  return data;
+}
+
+planForm.addEventListener("submit", async event => {
+  event.preventDefault();   // stop the browser from reloading the page
+
+  const request = readForm();
+  const problem = findProblem(request);
+  if (problem) {
+    showPlanStatus(problem, "error");
+    return;
+  }
+
+  planButton.disabled = true;
+  planButton.textContent = "Building…";
+  showPlanStatus("");
+
+  try {
+    currentPlan = await requestPlan(request);
+    console.log("Roadmap from Flask:", currentPlan);
+    showPlanStatus(`Roadmap ready: ${currentPlan.roadmap.length} courses found.`, "info");
+  } catch (err) {
+    showPlanStatus(err.message, "error");
+  } finally {
+    planButton.disabled = false;
+    planButton.textContent = "Build my roadmap";
+  }
+});
+
 // ---------- 8. Start: fetch the courses as soon as the page loads ----------
 loadCourses();

@@ -928,10 +928,6 @@ async function pollLatest() {
 
     heardRequest = latest.request;
     showHeard(heardRequest);
-    // Keep the conversation going: when VoiceOS finishes answering, listen again by itself
-    fetch("/api/voice/listen-again", { method: "POST" }).then(r => r.json()).then(result => {
-      if (result.started) voiceStatus.textContent = "🎙️ Listening again – say your next sentence, or press Esc to stop.";
-    }).catch(() => {});
     // Build the roadmap once the conversation pauses for 2 seconds:
     // every new piece of the conversation restarts the timer.
     clearTimeout(pauseTimer);
@@ -940,7 +936,7 @@ async function pollLatest() {
       voiceStatus.textContent = "Building your roadmap…";
       try {
         await drawVoiceRoadmap(heardRequest);
-        voiceStatus.textContent = "Keep talking – changes show up on your roadmap.";
+        voiceStatus.textContent = "Roadmap ready. To say more, use Control + Option.";
       } catch (err) {
         voiceStatus.textContent = err.message;
       }

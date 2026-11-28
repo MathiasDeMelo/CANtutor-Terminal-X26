@@ -392,7 +392,6 @@ legend.field-label { margin-bottom: 16px; }
 .legend { display: flex; flex-wrap: wrap; gap: 20px; margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: 8px; }
 .legend li::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--lane-color); }
-.roadmap-tip { margin: 0; font-size: 0.85rem; color: var(--muted); }
 .tip-red { color: var(--red); }
 
 .voice-banner { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 20px; font-size: 0.85rem; color: var(--muted); }

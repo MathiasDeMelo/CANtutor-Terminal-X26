@@ -325,7 +325,6 @@ planForm.addEventListener("submit", async event => {
 
 const roadmapSection = document.getElementById("roadmap");
 const roadmapTitle = document.getElementById("roadmap-title");
-const roadmapSummary = document.getElementById("roadmap-summary");
 const roadmapTree = document.getElementById("roadmap-tree");
 const voiceBanner = document.getElementById("voice-banner");
 const impactBanner = document.getElementById("impact-banner");
@@ -588,10 +587,7 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
 
   // ----- Heading -----
   const names = programResults.map(program => program.name);
-  const years = 13 - request.grade;
   roadmapTitle.textContent = names.length === 1 ? `Your path to ${names[0]}` : "Your paths to university";
-  roadmapSummary.textContent =
-    `Grade ${request.grade} → Grade 12 → University · ${years} school year${years === 1 ? "" : "s"} to go`;
   renderImpact(plan, states, programResults);
   renderProgress(codes, states, names);
 

@@ -306,6 +306,7 @@ planForm.addEventListener("submit", async event => {
 
   try {
     voiceBanner.hidden = true;
+    roadmapFromVoice = false;
     skipped.clear();
     await showPathway(request);
   } catch (err) {
@@ -336,6 +337,7 @@ const roadmapTree = document.getElementById("roadmap-tree");
 const voiceBanner = document.getElementById("voice-banner");
 const impactBanner = document.getElementById("impact-banner");
 const resetSkipsButton = document.getElementById("reset-skips");
+const roadmapLegend = document.getElementById("roadmap-legend");
 
 let pathwayRequest = null;    // the student's answers the graph was built from
 let skipped = new Set();      // courses the student clicked to skip
@@ -439,7 +441,37 @@ const STATE_TEXT = {
 };
 const LOST = new Set(["blocked", "missing", "skipped"]);
 
-function makeNode(code, label, state, clickable) {
+// ----- Subject lanes: one coloured row per subject, so lines run straight across -----
+// Science sits between Chemistry and Physics so its branches fan out without crossing.
+const LANES = [
+  { name: "English",          color: "#60a5fa" },
+  { name: "Math",             color: "#a78bfa" },
+  { name: "Computer Science", color: "#5eead4" },
+  { name: "Chemistry",        color: "#f472b6" },
+  { name: "Science",          color: "#94a3b8" },
+  { name: "Physics",          color: "#fb923c" },
+  { name: "Biology",          color: "#4ade80" },
+  { name: "Business",         color: "#facc15" }
+];
+const OTHER_LANE_COLOR = "#cbd5e1";
+const SCIENCE_LANES = { SCH: "Chemistry", SPH: "Physics", SBI: "Biology", SNC: "Science" };
+const SUBJECT_LANES = { "Mathematics": "Math", "Computer Studies": "Computer Science", "Business Studies": "Business" };
+
+function laneOf(code) {
+  if (SCIENCE_LANES[code.slice(0, 3)]) return SCIENCE_LANES[code.slice(0, 3)];
+  const subject = COURSES[code] ? COURSES[code].subject : "Other";
+  return SUBJECT_LANES[subject] || subject;
+}
+function laneColor(name) {
+  const lane = LANES.find(l => l.name === name);
+  return lane ? lane.color : OTHER_LANE_COLOR;
+}
+function laneRank(name) {
+  const i = LANES.findIndex(l => l.name === name);
+  return i === -1 ? LANES.length : i;
+}
+
+function makeNode(code, label, state, clickable, color) {
   const node = document.createElement(clickable ? "button" : "div");
   if (clickable) {
     node.type = "button";
@@ -448,6 +480,7 @@ function makeNode(code, label, state, clickable) {
   }
   node.className = "node state-" + state;
   node.dataset.code = code;
+  node.style.setProperty("--lane-color", color);
 
   const top = document.createElement("span");
   top.className = "node-top";
@@ -466,20 +499,19 @@ function makeNode(code, label, state, clickable) {
   return node;
 }
 
-function makeColumn(title, nodes) {
-  const column = document.createElement("div");
-  column.className = "tree-col";
-  const heading = document.createElement("h3");
-  heading.textContent = title;
-  column.append(heading, ...nodes);
-  return column;
+// Put an element in a grid cell (rows/columns start at 1)
+function place(element, row, column, rowSpan = 1) {
+  element.style.gridRow = `${row} / span ${rowSpan}`;
+  element.style.gridColumn = String(column);
+  return element;
 }
 
 function renderPathway({ request, plan, chain, picks, programs, completed, scroll }) {
   const rowsByCode = {};
   plan.roadmap.forEach(row => { rowsByCode[row.code] = row; });
+  const codes = [...chain].filter(code => courseGrade(code, rowsByCode) !== null);
   const states = {};
-  chain.forEach(code => { states[code] = courseState(code, rowsByCode, completed, request.grade); });
+  codes.forEach(code => { states[code] = courseState(code, rowsByCode, completed, request.grade); });
 
   // Programs: blocked if any required course is lost
   const programResults = programs.map(program => ({
@@ -495,28 +527,90 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
     `Grade ${request.grade} → Grade 12 → University · ${years} school year${years === 1 ? "" : "s"} to go`;
   renderImpact(plan, states, programResults);
 
-  // ----- Columns -----
+  // ----- Columns: one per grade, plus an extra step when a course needs another from the same grade -----
+  const step = {};   // code -> 0 (first in its grade), 1 (after a same-grade course), ...
+  const stepOf = code => {
+    if (step[code] !== undefined) return step[code];
+    step[code] = 0;
+    const sameGrade = (picks[code] || []).filter(p => chain.has(p) && courseGrade(p, rowsByCode) === courseGrade(code, rowsByCode));
+    step[code] = sameGrade.length ? Math.max(...sameGrade.map(stepOf)) + 1 : 0;
+    return step[code];
+  };
+  codes.forEach(stepOf);
+
+  const grades = [...new Set(codes.map(code => courseGrade(code, rowsByCode)))].sort((a, b) => a - b);
+  const firstColumn = {};
+  const headers = [];
+  let column = 2;                                   // column 1 holds the lane labels
+  grades.forEach(grade => {
+    firstColumn[grade] = column;
+    const width = Math.max(...codes.filter(c => courseGrade(c, rowsByCode) === grade).map(c => step[c])) + 1;
+    for (let k = 0; k < width; k++) {
+      const label = k > 0 ? `Grade ${grade} · then` : grade < request.grade ? `Grade ${grade} · before now` : `Grade ${grade}`;
+      headers.push({ label, column: column + k });
+    }
+    column += width;
+  });
+  const programColumn = column;
+  const columnOf = code => firstColumn[courseGrade(code, rowsByCode)] + step[code];
+
+  // ----- Rows: one lane per subject; a lane gets extra rows if two of its courses share a column -----
+  const laneNames = [...new Set(codes.map(laneOf))].sort((a, b) => laneRank(a) - laneRank(b));
+  const unlocksSameLane = code => codes.some(c => (picks[c] || []).includes(code) && laneOf(c) === laneOf(code));
+  const rowOf = {};
+  const laneRows = [];
+  let row = 2;                                      // row 1 holds the column headers
+  laneNames.forEach(lane => {
+    const inLane = codes.filter(code => laneOf(code) === lane);
+    const byColumn = {};
+    inLane.forEach(code => { (byColumn[columnOf(code)] = byColumn[columnOf(code)] || []).push(code); });
+    let height = 1;
+    Object.values(byColumn).forEach(list => {
+      // the course that continues the lane goes on the lane's main row, so its line stays straight
+      list.sort((a, b) => unlocksSameLane(b) - unlocksSameLane(a) || a.localeCompare(b));
+      list.forEach((code, i) => { rowOf[code] = row + i; });
+      height = Math.max(height, list.length);
+    });
+    laneRows.push({ lane, row, height });
+    row += height;
+  });
+  const lastRow = row - 1;
+
+  // ----- Build the grid -----
   roadmapTree.replaceChildren();
+  roadmapTree.style.gridTemplateColumns = `110px repeat(${programColumn - 2}, 170px) 200px`;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.classList.add("tree-lines");
   roadmapTree.append(svg);
 
-  const grades = [...new Set([...chain].map(code => courseGrade(code, rowsByCode)))]
-    .filter(grade => grade !== null)
-    .sort((a, b) => a - b);
+  headers.forEach(({ label, column }) => {
+    const h = document.createElement("h3");
+    h.className = "tree-header";
+    h.textContent = label;
+    roadmapTree.append(place(h, 1, column));
+  });
+  const uniHeader = document.createElement("h3");
+  uniHeader.className = "tree-header";
+  uniHeader.textContent = "University";
+  roadmapTree.append(place(uniHeader, 1, programColumn));
 
-  grades.forEach(grade => {
-    const codes = [...chain].filter(code => courseGrade(code, rowsByCode) === grade).sort();
-    const nodes = codes.map(code => {
-      const name = rowsByCode[code] ? rowsByCode[code].name : (COURSES[code] ? COURSES[code].name : "");
-      const clickable = !completed.has(code) && grade >= request.grade;
-      return makeNode(code, name, states[code], clickable);
-    });
-    const label = grade < request.grade ? `Grade ${grade} · before now` : `Grade ${grade}`;
-    roadmapTree.append(makeColumn(label, nodes));
+  laneRows.forEach(({ lane, row, height }) => {
+    const label = document.createElement("div");
+    label.className = "lane-label";
+    label.textContent = lane;
+    label.style.setProperty("--lane-color", laneColor(lane));
+    roadmapTree.append(place(label, row, 1, height));
   });
 
-  const programNodes = programResults.map(program => {
+  codes.forEach(code => {
+    const name = rowsByCode[code] ? rowsByCode[code].name : (COURSES[code] ? COURSES[code].name : "");
+    const clickable = !completed.has(code) && courseGrade(code, rowsByCode) >= request.grade;
+    roadmapTree.append(place(makeNode(code, name, states[code], clickable, laneColor(laneOf(code))), rowOf[code], columnOf(code)));
+  });
+
+  const programStack = document.createElement("div");
+  programStack.className = "program-stack";
+  programResults.forEach(program => {
     const node = document.createElement("div");
     node.className = "node program " + (program.missing.length ? "program-blocked" : "program-open");
     node.dataset.code = "program:" + program.name;
@@ -527,23 +621,32 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
     status.className = "program-status";
     status.textContent = program.missing.length ? "Blocked · needs " + program.missing.join(", ") : "Open";
     node.append(title, status);
-    return node;
+    programStack.append(node);
   });
-  roadmapTree.append(makeColumn("University", programNodes));
+  roadmapTree.append(place(programStack, 2, programColumn, Math.max(1, lastRow - 1)));
 
-  // ----- Lines -----
+  // ----- Legend: the subjects on screen -----
+  roadmapLegend.replaceChildren(...laneNames.map(lane => {
+    const li = document.createElement("li");
+    li.textContent = lane;
+    li.style.setProperty("--lane-color", laneColor(lane));
+    return li;
+  }));
+
+  // ----- Lines: coloured by subject, red and dashed when blocked -----
   edges = [];
-  chain.forEach(code => {
+  codes.forEach(code => {
     (picks[code] || []).forEach(from => {
-      if (!chain.has(from)) return;
+      if (!states[from]) return;
       const lost = LOST.has(states[from]) || LOST.has(states[code]);
-      edges.push({ from, to: code, className: "edge" + (lost ? " lost" : "") });
+      edges.push({ from, to: code, color: laneColor(laneOf(from)), className: "edge" + (lost ? " lost" : "") });
     });
   });
   programResults.forEach(program => {
     program.requires.forEach(code => {
-      const lost = !states[code] || LOST.has(states[code]);
-      edges.push({ from: code, to: "program:" + program.name, className: "edge to-program" + (lost ? " lost" : "") });
+      if (!states[code]) return;
+      const lost = LOST.has(states[code]);
+      edges.push({ from: code, to: "program:" + program.name, color: laneColor(laneOf(code)), className: "edge to-program" + (lost ? " lost" : "") });
     });
   });
 
@@ -581,6 +684,7 @@ function drawLines() {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
     path.setAttribute("class", edge.className);
+    if (!edge.className.includes("lost")) path.style.stroke = edge.color;   // subject colour
     svg.append(path);
   });
 }
@@ -624,12 +728,25 @@ resetSkipsButton.addEventListener("click", () => {
 
 window.addEventListener("resize", drawLines);
 
-// ---------- 7f. Voice: show plans made through VoiceOS ----------
-// Every 2 seconds, ask Flask for the latest plan. When a NEW plan arrives that
-// came from VoiceOS (request.source === "voice"), fill in the form to match
-// and build the same pathway graph – so form and voice end in the same place.
-let lastLatestId = null;
+// ---------- 7f. Voice: the conversation with VoiceOS ----------
+// The GCai plugin in VoiceOS sends each step of the conversation to Flask.
+// Every 2 seconds we ask Flask for the latest one (GET /api/latest) and show
+// "What VoiceOS heard". "Build my roadmap" then draws the same graph as the form.
+// After that, follow-ups ("what if I skip Functions?") update the graph live.
+const voiceCard = document.getElementById("voice-card");
 const voiceStatus = document.getElementById("voice-status");
+const voiceHeard = document.getElementById("voice-heard");
+const voiceBuildButton = document.getElementById("voice-build");
+
+let lastLatestId = null;
+let heardRequest = null;      // latest voice request not yet (or already) drawn
+let roadmapFromVoice = false; // true once the student pressed "Build my roadmap" for voice
+
+// Clicking "Talk to VoiceOS" scrolls to the voice section AND opens the VoiceOS app
+// (voiceos:// is the link VoiceOS registers on the Mac; the browser asks once).
+voiceCard.addEventListener("click", () => {
+  setTimeout(() => { window.location.href = "voiceos://"; }, 400);
+});
 
 function fillFormFrom(request) {
   const gradeRadio = document.querySelector(`input[name="grade"][value="${request.grade}"]`);
@@ -642,31 +759,70 @@ function fillFormFrom(request) {
   interestsInput.value = undecided ? "" : request.interests;
 }
 
+// Courses skipped in the conversation = planned before, minus planned now
+function skippedIn(request) {
+  const planned = request.planned || [];
+  return (request.previous_planned || []).filter(code => !planned.includes(code));
+}
+
+function showHeard(request) {
+  const goal = request.goal && request.goal !== "all" ? request.goal : "Not sure yet";
+  const skips = skippedIn(request);
+  document.getElementById("heard-grade").textContent = "Grade " + request.grade;
+  document.getElementById("heard-courses").textContent = request.completed.length ? request.completed.join(", ") : "None yet";
+  document.getElementById("heard-goal").textContent = goal;
+  document.getElementById("heard-skipped").textContent = skips.join(", ");
+  document.getElementById("heard-skipped-row").hidden = skips.length === 0;
+  voiceHeard.hidden = false;
+  voiceBuildButton.disabled = false;
+}
+
+async function drawVoiceRoadmap(request) {
+  fillFormFrom({ ...request, interests: request.goal || request.interests });
+  skipped = new Set(skippedIn(request));
+  voiceBanner.hidden = false;
+  await showPathway(readForm(), { scroll: !roadmapFromVoice });
+  roadmapFromVoice = true;
+}
+
+voiceBuildButton.addEventListener("click", async () => {
+  if (!heardRequest) return;
+  voiceBuildButton.disabled = true;
+  voiceBuildButton.textContent = "Building…";
+  try {
+    roadmapFromVoice = false;
+    await drawVoiceRoadmap(heardRequest);
+    voiceStatus.textContent = "Keep talking – changes show up on your roadmap.";
+  } catch (err) {
+    voiceStatus.textContent = err.message;
+  } finally {
+    voiceBuildButton.disabled = false;
+    voiceBuildButton.textContent = "Build my roadmap";
+  }
+});
+
 async function pollLatest() {
   try {
     const response = await fetch("/api/latest");
-    if (response.status === 404) {     // no plan yet: the very next plan is new
+    if (response.status === 404) {     // no conversation yet: the very next one is new
       if (lastLatestId === null) lastLatestId = 0;
       return;
     }
     if (!response.ok) return;          // some other problem – try again in 2 seconds
     const latest = await response.json();
-    if (lastLatestId === null) {       // first check: remember where we are, don't redraw old plans
+    if (lastLatestId === null) {       // page just opened: ignore older conversations
       lastLatestId = latest.id;
       return;
     }
-    if (latest.id === lastLatestId) return;
+    if (latest.id === lastLatestId || !latest.request) return;
     lastLatestId = latest.id;
 
-    if (latest.request && latest.request.source === "voice") {
-      const request = latest.request;
-      fillFormFrom({ ...request, interests: request.goal || request.interests });
-      // Courses skipped in the conversation = planned before, minus planned now
-      const planned = request.planned || [];
-      skipped = new Set((request.previous_planned || []).filter(code => !planned.includes(code)));
-      voiceBanner.hidden = false;
-      voiceStatus.textContent = "Got it! Your roadmap is below.";
-      await showPathway(readForm());
+    heardRequest = latest.request;
+    showHeard(heardRequest);
+    if (roadmapFromVoice) {
+      await drawVoiceRoadmap(heardRequest);   // follow-up in the same conversation
+    } else {
+      voiceStatus.textContent = "Got it! Keep talking, or build your roadmap when you're ready.";
     }
   } catch {
     // Flask is down: stay quiet, the page keeps showing what it has

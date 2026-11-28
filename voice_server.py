@@ -15,23 +15,34 @@ records it at GET /api/latest and the web page redraws the same roadmap.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
 
-import requests
-from mcp.server.fastmcp import FastMCP
+# Only the Python standard library: works with the Mac's built-in python3 (3.9),
+# nothing to pip install. VoiceOS talks to this file over stdin/stdout (MCP).
 
-# Port 5001 because macOS AirPlay Receiver already uses 5000.
+HERE = Path(__file__).resolve().parent
+MANIFEST = json.loads((HERE / "voiceos.integration.json").read_text(encoding="utf-8"))
+
 # VoiceOS can set FLASK_URL from the plugin's Configure screen; empty means "use the default".
+# Port 5001 because macOS AirPlay Receiver already uses 5000.
 FLASK_URL = (os.environ.get("FLASK_URL") or "http://127.0.0.1:5001").rstrip("/")
 TIMEOUT = 8   # VoiceOS asks for ~8 s timeouts on outgoing requests
 
-mcp = FastMCP("gcai")
-
-# What we remember during one VoiceOS conversation.
-STUDENT = {}      # grade, completed, goal, skipped
+TOOLS = {}        # tool name -> Python function, filled by @tool
+STUDENT = {}      # what we remember during one conversation: grade, completed, goal, skipped
 CACHE = {}        # catalogue + programs, fetched once
+
+
+def tool(function):
+    """Register a function as a VoiceOS tool. Its description and inputs live in voiceos.integration.json."""
+    TOOLS[function.__name__] = function
+    return function
 
 
 def log(*args):
@@ -42,23 +53,28 @@ def log(*args):
 
 def call_flask(method, path, payload=None):
     """Returns (data, error_sentence); exactly one is None."""
+    body = json.dumps(payload).encode() if payload is not None else None
+    request = urllib.request.Request(
+        f"{FLASK_URL}{path}", data=body, method=method, headers={"Content-Type": "application/json"}
+    )
     try:
-        response = requests.request(method, f"{FLASK_URL}{path}", json=payload, timeout=TIMEOUT)
-    except requests.exceptions.Timeout:
-        return None, "The planner is taking too long to respond. Please try again."
-    except requests.exceptions.RequestException:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            status, raw = response.status, response.read()
+    except urllib.error.HTTPError as err:          # Flask answered with 4xx/5xx
+        status, raw = err.code, err.read()
+    except (urllib.error.URLError, TimeoutError, OSError):
         log("Flask unreachable at", FLASK_URL)
         return None, "I can't reach the planner. Check that the GCai backend is running."
 
-    if response.status_code == 404:
+    if status == 404:
         return None, "This server is missing the planner endpoint. Start the latest GCai backend."
     try:
-        data = response.json()
+        data = json.loads(raw)
     except ValueError:
         return None, "The planner sent an unreadable response."
     if not isinstance(data, dict):
         return None, "The planner sent an unreadable response."
-    if not response.ok:
+    if status >= 400:
         return None, data.get("error") or "The planner couldn't handle that request."
     return data, None
 
@@ -273,7 +289,7 @@ def speak_path(result):
 
 # ---------- Tools VoiceOS can call ----------
 
-@mcp.tool()
+@tool
 def plan_courses(grade: int, completed_courses: list[str], goal: str = "") -> str:
     """Build the student's high school roadmap to a university program and show it on screen.
     Use when the student says their grade, the courses they've finished, and what they
@@ -298,7 +314,7 @@ def plan_courses(grade: int, completed_courses: list[str], goal: str = "") -> st
     return error or speak_path(result)
 
 
-@mcp.tool()
+@tool
 def what_if(change: str, course: str) -> str:
     """Show what happens to the student's roadmap if they skip a course, or take back
     a course they skipped. Use for follow-ups like 'What if I skip Functions?' or
@@ -342,7 +358,7 @@ def what_if(change: str, course: str) -> str:
     return f"Skipping {skipped_name}{effect}. " + program_sentence(result["programs"]) + " I've marked it on the screen."
 
 
-@mcp.tool()
+@tool
 def mark_course_completed(course: str) -> str:
     """Record a course the student says they already finished, then update the roadmap.
     Use when the student says something like 'I also took Chemistry'."""
@@ -362,7 +378,7 @@ def mark_course_completed(course: str) -> str:
     return f"Got it, I've added {target['name']}. " + program_sentence(result["programs"])
 
 
-@mcp.tool()
+@tool
 def find_courses(query: str) -> str:
     """Look up Ontario high school courses by name or code. Use when the student
     isn't sure of a course's exact name or code."""
@@ -377,6 +393,53 @@ def find_courses(query: str) -> str:
     return "; ".join(course_label(course) for course in matches[:5]) + "."
 
 
-if __name__ == "__main__":
+# ---------- MCP over stdio: how VoiceOS talks to this file ----------
+# Each line on stdin is one JSON-RPC message from VoiceOS; we answer with one line on stdout.
+
+def handle(message):
+    method = message.get("method")
+    params = message.get("params") or {}
+    if method == "initialize":
+        return {
+            "protocolVersion": params.get("protocolVersion", "2025-03-26"),
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "gcai", "version": MANIFEST["version"]},
+        }
+    if method == "ping":
+        return {}
+    if method == "tools/list":
+        return {"tools": [
+            {key: spec[key] for key in ("name", "title", "description", "inputSchema") if key in spec}
+            for spec in MANIFEST["tools"]
+        ]}
+    if method == "tools/call":
+        function = TOOLS.get(params.get("name"))
+        if function is None:
+            raise LookupError(f"Unknown tool {params.get('name')}")
+        try:
+            text = function(**(params.get("arguments") or {}))
+            return {"content": [{"type": "text", "text": text}], "isError": False}
+        except Exception as err:                   # never crash the plugin mid-conversation
+            log("Tool error:", repr(err))
+            return {"content": [{"type": "text", "text": "Sorry, something went wrong with that request."}], "isError": True}
+    raise LookupError(f"Method not found: {method}")
+
+
+def serve():
     log(f"GCai VoiceOS plugin starting, planner at {FLASK_URL}")
-    mcp.run(transport="stdio")
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        message = json.loads(line)
+        if "id" not in message:                    # notifications (e.g. "initialized") need no answer
+            continue
+        try:
+            reply = {"jsonrpc": "2.0", "id": message["id"], "result": handle(message)}
+        except LookupError as err:
+            reply = {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32601, "message": str(err)}}
+        sys.stdout.write(json.dumps(reply) + "\n")
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    serve()

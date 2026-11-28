@@ -33,24 +33,17 @@ python3 -m flask --app backend.app run --port 5001
 
 Open http://localhost:5001. Port 5001 because macOS AirPlay Receiver uses 5000.
 
-**2. VoiceOS plugin (one-time setup).** The plugin needs Python 3.10 or newer (`python3 --version`).
-If yours is older: `brew install python@3.12`, then use `python3.12` below.
+**2. Install the VoiceOS plugin (one time).** This repo folder *is* the plugin (`voiceos.integration.json`).
+Nothing to pip install: the plugin uses only the Mac's built-in `python3`, started by VoiceOS's own bun (`launch.ts`).
+In VoiceOS open the apps/integrations screen, choose **Install from folder**, pick this repo folder, and approve.
+After changing `voice_server.py` or the manifest, press **Reload** on the integration.
 
-```bash
-python3.12 -m venv .venv
-.venv/bin/pip install -r requirements-voice.txt
-.venv/bin/python test_voice.py      # with Flask running: should end with "All voice tools work."
-```
+Check the plugin without VoiceOS (Flask must be running): `python3 test_voice.py` should end with "All voice tools work."
 
-**3. Install the plugin in VoiceOS.** This repo folder is the plugin (`voiceos.integration.json`).
-In VoiceOS: **Settings → Agent Mode → Integrations → Install from folder**, choose this folder, approve.
-Older VoiceOS versions: **Settings → Integrations → Custom Integrations → Add**, with the launch command
-`/bin/bash /full/path/to/CANtutor-Terminal-X26/start_voice_plugin.sh`.
-After changing `voice_server.py`, press **Reload** on the integration.
-
-**4. Use it.** Keep Flask running, open the web page, click **Talk to VoiceOS**, and say:
-"I'm in Grade 10, I took MTH1W, SNC1W and ENL1W, and I want to study engineering." Then: "What if I skip Functions?"
-The roadmap on the page updates within 2 seconds.
+**3. Use it.** Keep Flask running and open http://localhost:5001. Click **Talk to VoiceOS**: the page scrolls to the
+voice screen and opens VoiceOS. Say: "I'm in Grade 10, I took MTH1W, SNC1W and ENL1W, and I want to study engineering."
+"What VoiceOS heard" fills in on the page. Click **Build my roadmap**, then ask "What if I skip Functions?" and the
+graph updates within 2 seconds.
 
 ### How voice reaches the page
 

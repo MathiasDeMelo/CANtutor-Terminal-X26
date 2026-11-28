@@ -166,6 +166,7 @@ body {
   cursor: pointer;
   transition: border-color 0.3s, transform 0.3s;
 }
+a.option { text-decoration: none; }   /* the form card is a link: no underline */
 .option:hover { border-color: var(--accent-1); transform: translateY(-4px); }
 .option h2 { margin: 28px 0 8px; font-size: 1.15rem; font-weight: 500; }
 .option p  { margin: 0; font-size: 0.88rem; color: var(--muted); line-height: 1.5; }
@@ -205,3 +206,104 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .voice-orb, .voice-orb span { animation: none; }
 }
+
+/* ============================================================
+   FORM PAGE: course search
+   ============================================================ */
+.form-page {
+  min-height: 100vh;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 120px 24px 48px;
+}
+.form-title { margin: 0 0 8px; font-size: 2rem; font-weight: 500; letter-spacing: -0.02em; }
+.form-hint  { margin: 0 0 28px; color: var(--muted); }
+
+/* Wrapper so the dropdown can sit right under the input */
+.search { position: relative; }
+
+#course-search {
+  width: 100%;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+#course-search::placeholder { color: var(--muted); opacity: 0.6; }
+#course-search:focus { outline: none; border-color: var(--accent-1); }
+
+/* Dropdown of suggestions */
+.suggestions {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #0e1016;            /* solid, so text behind it doesn't show through */
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.suggestion {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;   /* code | name | grade */
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.suggestion.active,
+.suggestion:hover { background: rgba(255, 255, 255, 0.05); }
+
+/* Course codes in monospace: small "technical" detail, also makes codes line up */
+.suggestion-code,
+.chip-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.03em; }
+.suggestion-code { color: var(--accent-1); }
+.suggestion-name { color: var(--text); font-size: 0.95rem; }
+.suggestion-grade { color: var(--muted); font-size: 0.8rem; }
+.suggestion-empty { padding: 12px 14px; color: var(--muted); font-size: 0.9rem; }
+
+/* The letters you typed, highlighted inside each suggestion */
+.suggestions mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Picked courses */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 7px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.chip-code { color: var(--text); }
+.chip-remove {
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.chip-remove:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }

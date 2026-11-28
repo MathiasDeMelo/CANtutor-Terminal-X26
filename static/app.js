@@ -1,151 +1,200 @@
 // ============================================================
-// app.js – all the page behaviour lives here.
-// STEP 1: uses FAKE data so we can build without the backend.
+// app.js – course search with suggestions (form page)
 // ============================================================
 
-// ---------- 1. Fake response (same shape as POST /api/plan) ----------
-const FAKE_PLAN = {
-  pathway: "computing",
-  roadmap: {
-    "10": [],
-    "11": [
-      { code: "ICS3U", name: "Introduction to Computer Science", why: "Core programming course. Needed for ICS4U." },
-      { code: "MCR3U", name: "Functions", why: "Builds the math skills university CS programs expect." }
-    ],
-    "12": [
-      { code: "ICS4U", name: "Computer Science", why: "Most university CS programs recommend it." },
-      { code: "MHF4U", name: "Advanced Functions", why: "Required by almost every university CS program." },
-      { code: "MCV4U", name: "Calculus and Vectors", why: "Required by many engineering and CS programs." }
-    ]
-  },
-  eligible_now: ["ICS3U"],
-  warnings: [
-    { course: "MCR3U", missing: ["MPM2D"],
-      message: "You need Grade 10 Principles of Math (MPM2D) before you can take Functions (MCR3U)." }
-  ],
-  explanation: "You're on track for computing! Your next step is ICS3U. To keep university math options open, you'll need MPM2D first so you can take MCR3U.",
-  spoken_summary: "You're on track for computing. Take ICS3U next. You're missing MPM2D, which you need before Functions."
+// ---------- 1. Course list ----------
+// PLACEHOLDER: same shape as Mathias' data/computing_courses.json
+// (course code -> { grade, name }). When the backend has an endpoint that
+// sends the full list, we replace this object with the real data.
+const COURSES = {
+  ICD2O: { grade: 10, name: "Digital Technology and Innovations in the Changing World" },
+  ICS2O: { grade: 10, name: "Introduction to Computer Studies" },
+  MPM2D: { grade: 10, name: "Principles of Mathematics" },
+  ENG2D: { grade: 10, name: "English" },
+  SNC2D: { grade: 10, name: "Science" },
+  ICS3U: { grade: 11, name: "Introduction to Computer Science" },
+  MCR3U: { grade: 11, name: "Functions" },
+  ENG3U: { grade: 11, name: "English" },
+  SPH3U: { grade: 11, name: "Physics" },
+  ICS4U: { grade: 12, name: "Computer Science" },
+  MHF4U: { grade: 12, name: "Advanced Functions" },
+  MCV4U: { grade: 12, name: "Calculus and Vectors" },
+  ENG4U: { grade: 12, name: "English" },
+  SPH4U: { grade: 12, name: "Physics" },
+  SCH4U: { grade: 12, name: "Chemistry" }
 };
 
-// ---------- 2. Grab the page elements we'll use ----------
-const form = document.getElementById("plan-form");
-const button = document.getElementById("plan-btn");
-const statusBox = document.getElementById("status");
-const explanationBox = document.getElementById("explanation");
-const warningsBox = document.getElementById("warnings");
+const MAX_SUGGESTIONS = 6;
 
-// ---------- 3. Read the form into the request object ----------
-function readForm() {
-  // Find every ticked "completed" checkbox and keep its value (e.g. "ICS2O")
-  const ticked = document.querySelectorAll('input[name="completed"]:checked');
-  const completed = Array.from(ticked).map(box => box.value);
+// ---------- 2. Page elements ----------
+const searchInput = document.getElementById("course-search");
+const suggestionList = document.getElementById("course-suggestions");
+const chipList = document.getElementById("selected-courses");
 
-  return {
-    grade: Number(document.getElementById("grade").value),
-    completed: completed,
-    interests: document.getElementById("interests").value.trim(),
-    pathway: document.getElementById("pathway").value
-  };
-}
+// ---------- 3. State: what the page currently "knows" ----------
+let selected = [];     // codes the student picked, e.g. ["ICS3U", "MCR3U"]
+let matches = [];      // codes currently shown in the dropdown
+let activeIndex = -1;  // which suggestion is highlighted by the arrow keys (-1 = none)
 
-// ---------- 4. Get a plan (FAKE for now) ----------
-// Returns a Promise, just like fetch() will. In step 2 we replace
-// the inside of this function with a real fetch("/api/plan").
-function getPlan(request) {
-  console.log("Would send to /api/plan:", request);
-  return new Promise(resolve => {
-    setTimeout(() => resolve(FAKE_PLAN), 800); // pretend the server takes 0.8s
-  });
-}
+// ---------- 4. Find courses that match what was typed ----------
+// Best matches first: code starts with it > a word in the name starts with it > it appears anywhere.
+function findMatches(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
 
-// ---------- 5. Small helpers ----------
-// Makes text safe to put inside HTML (so "<" in AI text can't break the page)
-function esc(text) {
-  const div = document.createElement("div");
-  div.textContent = text ?? "";
-  return div.innerHTML;
-}
+  const scored = [];
+  for (const [code, course] of Object.entries(COURSES)) {
+    if (selected.includes(code)) continue;   // don't suggest what's already picked
 
-// Show a message in the status bar. type = "loading" or "error". Empty text hides it.
-function showStatus(text, type) {
-  statusBox.textContent = text;
-  statusBox.className = "status " + (type || "");
-  if (!text) statusBox.classList.add("hidden");
-}
+    const c = code.toLowerCase();
+    const name = course.name.toLowerCase();
+    let score;
+    if (c.startsWith(q)) score = 0;
+    else if (name.split(" ").some(word => word.startsWith(q))) score = 1;
+    else if (c.includes(q) || name.includes(q)) score = 2;
+    else continue;                            // no match – skip this course
 
-// ---------- 6. Draw the plan on the page ----------
-function renderPlan(plan) {
-  // Explanation text from the AI
-  explanationBox.textContent = plan.explanation || "";
-
-  // Make a quick lookup: course code -> its warning (if any)
-  const warningFor = {};
-  (plan.warnings || []).forEach(w => { warningFor[w.course] = w; });
-
-  // Warnings list (red box), in plain language
-  if (plan.warnings && plan.warnings.length > 0) {
-    warningsBox.innerHTML =
-      '<div class="panel warn-box"><h3>⚠️ Missing prerequisites</h3><ul>' +
-      plan.warnings.map(w => "<li>" + esc(w.message) + "</li>").join("") +
-      "</ul></div>";
-  } else {
-    warningsBox.innerHTML = "";
+    scored.push({ code, score });
   }
 
-  // One column per grade
-  ["10", "11", "12"].forEach(grade => {
-    const column = document.getElementById("col-" + grade);
-    const courses = (plan.roadmap && plan.roadmap[grade]) || [];
+  scored.sort((a, b) => a.score - b.score || a.code.localeCompare(b.code));
+  return scored.slice(0, MAX_SUGGESTIONS).map(item => item.code);
+}
 
-    if (courses.length === 0) {
-      column.innerHTML = '<p class="empty">No courses planned</p>';
-      return;
+// Wrap the typed part in <mark> so it stands out, e.g. "Func" in "Functions".
+// Builds elements instead of HTML strings, so course names can't break the page.
+function highlight(text, query) {
+  const fragment = document.createDocumentFragment();
+  const start = text.toLowerCase().indexOf(query.trim().toLowerCase());
+  if (!query.trim() || start === -1) {
+    fragment.append(text);
+    return fragment;
+  }
+  const end = start + query.trim().length;
+  const mark = document.createElement("mark");
+  mark.textContent = text.slice(start, end);
+  fragment.append(text.slice(0, start), mark, text.slice(end));
+  return fragment;
+}
+
+// ---------- 5. Draw the dropdown ----------
+function renderSuggestions() {
+  suggestionList.replaceChildren();   // clear old suggestions
+
+  if (matches.length === 0) {
+    const typed = searchInput.value.trim();
+    if (typed) {
+      const empty = document.createElement("li");
+      empty.className = "suggestion-empty";
+      empty.textContent = `No course matches "${typed}"`;
+      suggestionList.append(empty);
     }
+    setOpen(Boolean(typed));
+    return;
+  }
 
-    column.innerHTML = courses.map(course => {
-      const warning = warningFor[course.code];
-      const eligible = (plan.eligible_now || []).includes(course.code);
+  matches.forEach((code, i) => {
+    const item = document.createElement("li");
+    item.id = "suggestion-" + i;
+    item.className = "suggestion" + (i === activeIndex ? " active" : "");
+    item.setAttribute("role", "option");
+    item.setAttribute("aria-selected", i === activeIndex);
 
-      // Pick a colour/label for the card
-      let cssClass = "card";
-      let tag = "";
-      if (warning) {
-        cssClass += " blocked";
-        tag = '<span class="tag tag-red">Missing: ' + esc(warning.missing.join(", ")) + "</span>";
-      } else if (eligible) {
-        cssClass += " ready";
-        tag = '<span class="tag tag-green">✓ You can take this now</span>';
-      }
+    const codeEl = document.createElement("span");
+    codeEl.className = "suggestion-code";
+    codeEl.append(highlight(code, searchInput.value));
 
-      return (
-        '<div class="' + cssClass + '">' +
-          '<div class="code">' + esc(course.code) + "</div>" +
-          '<div class="name">' + esc(course.name) + "</div>" +
-          '<div class="why">' + esc(course.why) + "</div>" +
-          tag +
-        "</div>"
-      );
-    }).join("");
+    const nameEl = document.createElement("span");
+    nameEl.className = "suggestion-name";
+    nameEl.append(highlight(COURSES[code].name, searchInput.value));
+
+    const gradeEl = document.createElement("span");
+    gradeEl.className = "suggestion-grade";
+    gradeEl.textContent = "Gr " + COURSES[code].grade;
+
+    item.append(codeEl, nameEl, gradeEl);
+    // "mousedown" fires before the input loses focus, so the click isn't lost
+    item.addEventListener("mousedown", event => {
+      event.preventDefault();
+      addCourse(code);
+    });
+    suggestionList.append(item);
+  });
+
+  setOpen(true);
+  searchInput.setAttribute("aria-activedescendant", activeIndex >= 0 ? "suggestion-" + activeIndex : "");
+}
+
+function setOpen(isOpen) {
+  suggestionList.hidden = !isOpen;
+  searchInput.setAttribute("aria-expanded", isOpen);
+}
+
+// ---------- 6. Picked courses (chips) ----------
+function addCourse(code) {
+  selected.push(code);
+  searchInput.value = "";
+  matches = [];
+  activeIndex = -1;
+  renderSuggestions();
+  renderChips();
+  searchInput.focus();
+}
+
+function removeCourse(code) {
+  selected = selected.filter(c => c !== code);
+  renderChips();
+}
+
+function renderChips() {
+  chipList.replaceChildren();
+  selected.forEach(code => {
+    const chip = document.createElement("li");
+    chip.className = "chip";
+
+    const codeEl = document.createElement("span");
+    codeEl.className = "chip-code";
+    codeEl.textContent = code;
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "chip-remove";
+    removeBtn.setAttribute("aria-label", "Remove " + code);
+    removeBtn.textContent = "×";
+    removeBtn.addEventListener("click", () => removeCourse(code));
+
+    chip.append(codeEl, " " + COURSES[code].name, removeBtn);
+    chipList.append(chip);
   });
 }
 
-// ---------- 7. When the button is pressed ----------
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();            // stop the browser reloading the page
-  button.disabled = true;
-  button.textContent = "Thinking…";
-  showStatus("Building your plan…", "loading");
+// ---------- 7. Listen to the search box ----------
+// Every keystroke: recalculate matches and redraw the dropdown.
+searchInput.addEventListener("input", () => {
+  matches = findMatches(searchInput.value);
+  activeIndex = matches.length > 0 ? 0 : -1;   // pre-highlight the best guess
+  renderSuggestions();
+});
 
-  try {
-    const plan = await getPlan(readForm());
-    renderPlan(plan);
-    showStatus("");                  // hide status bar
-  } catch (err) {
-    console.error(err);
-    // Friendly message – the old roadmap stays on screen, never a blank page
-    showStatus("Sorry, the planner isn't responding right now. Please try again in a moment.", "error");
-  } finally {
-    button.disabled = false;
-    button.textContent = "Get my plan";
+// Keyboard: ↓ ↑ move, Enter picks, Esc closes, Backspace on empty removes the last chip.
+searchInput.addEventListener("keydown", event => {
+  if (event.key === "ArrowDown" && matches.length) {
+    event.preventDefault();
+    activeIndex = (activeIndex + 1) % matches.length;
+    renderSuggestions();
+  } else if (event.key === "ArrowUp" && matches.length) {
+    event.preventDefault();
+    activeIndex = (activeIndex - 1 + matches.length) % matches.length;
+    renderSuggestions();
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    if (activeIndex >= 0) addCourse(matches[activeIndex]);
+  } else if (event.key === "Escape") {
+    setOpen(false);
+  } else if (event.key === "Backspace" && searchInput.value === "" && selected.length) {
+    removeCourse(selected[selected.length - 1]);
   }
 });
+
+// Close the dropdown when you click somewhere else
+searchInput.addEventListener("blur", () => setOpen(false));

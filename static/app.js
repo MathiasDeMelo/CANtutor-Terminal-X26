@@ -830,6 +830,8 @@ const voiceBuildButton = document.getElementById("voice-build");
 let lastLatestId = null;
 let heardRequest = null;      // latest voice request not yet (or already) drawn
 let roadmapFromVoice = false; // true once the student pressed "Build my roadmap" for voice
+const PAUSE_BEFORE_BUILD_MS = 2000;   // build the roadmap after a 2-second pause in the conversation
+let pauseTimer = null;
 
 // Clicking "Talk to VoiceOS" scrolls to the voice section and asks Flask to start a
 // VoiceOS Agent conversation (it double-taps VoiceOS's Agent shortcut on this Mac).
@@ -930,15 +932,19 @@ async function pollLatest() {
     fetch("/api/voice/listen-again", { method: "POST" }).then(r => r.json()).then(result => {
       if (result.started) voiceStatus.textContent = "🎙️ Listening again – say your next sentence, or press Esc to stop.";
     }).catch(() => {});
-    if (heardRequest.done && !roadmapFromVoice) {
-      voiceStatus.textContent = "You're done! Building your roadmap…";
-      await drawVoiceRoadmap(heardRequest);   // student said "I'm done" / "build my roadmap"
-      voiceStatus.textContent = "Keep talking – changes show up on your roadmap.";
-    } else if (roadmapFromVoice) {
-      await drawVoiceRoadmap(heardRequest);   // follow-up in the same conversation
-    } else {
-      voiceStatus.textContent = "Got it! Keep talking, or build your roadmap when you're ready.";
-    }
+    // Build the roadmap once the conversation pauses for 2 seconds:
+    // every new piece of the conversation restarts the timer.
+    clearTimeout(pauseTimer);
+    voiceStatus.textContent = "Got it… building your roadmap when you pause.";
+    pauseTimer = setTimeout(async () => {
+      voiceStatus.textContent = "Building your roadmap…";
+      try {
+        await drawVoiceRoadmap(heardRequest);
+        voiceStatus.textContent = "Keep talking – changes show up on your roadmap.";
+      } catch (err) {
+        voiceStatus.textContent = err.message;
+      }
+    }, PAUSE_BEFORE_BUILD_MS);
   } catch {
     // Flask is down: stay quiet, the page keeps showing what it has
   }

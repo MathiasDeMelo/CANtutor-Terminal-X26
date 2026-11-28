@@ -1,196 +1,246 @@
-# voice_server.py
-"""
-CANtutor VoiceOS integration: an MCP server (stdio) that VoiceOS launches.
-Bridge: speech -> tool call -> Flask planner -> speakable text.
-All prerequisite logic lives in Flask; this file only formats the answer for speech.
-"""
+"""VoiceOS MCP tools backed by CANtutor's Flask planner."""
+
 import os
+import re
 import sys
 
 import requests
 from mcp.server.fastmcp import FastMCP
 
-FLASK_URL = os.environ.get("FLASK_URL", "http://localhost:5000").rstrip("/")
-USE_STUB = os.environ.get("USE_STUB", "1") == "1"
+FLASK_URL = os.environ.get("FLASK_URL", "http://127.0.0.1:5000").rstrip("/")
 TIMEOUT = 10
 
 mcp = FastMCP("cantutor")
-
-STUDENT = {"grade": None, "completed": [], "interests": ""}
-
-
-def log(*args):
-    print(*args, file=sys.stderr, flush=True)  # never stdout: stdio transport
+STUDENT = {}
 
 
-def call_flask(path: str, payload: dict):
-    """POST to Flask. Returns (data, error_sentence); exactly one is None."""
-    url = f"{FLASK_URL}{path}"
+def call_flask(method, path, payload=None):
     try:
-        r = requests.post(url, json=payload, timeout=TIMEOUT)
-    except requests.exceptions.ConnectionError:
-        log("Flask unreachable:", url)
-        return None, "Sorry, I can't reach the planner right now. Please check that the backend is running."
+        response = requests.request(method, f"{FLASK_URL}{path}", json=payload, timeout=TIMEOUT)
     except requests.exceptions.Timeout:
         return None, "The planner is taking too long to respond. Please try again."
+    except requests.exceptions.RequestException:
+        return None, "I can't reach the planner. Check that the CANtutor backend is running."
+
+    if response.status_code == 404:
+        return None, "This server is missing the planner endpoint. Start the latest CANtutor backend."
     try:
-        data = r.json()
+        data = response.json()
     except ValueError:
-        log("Non-JSON response:", r.status_code, r.text[:200])
-        return None, "The planner sent back something I couldn't understand."
-    if r.status_code >= 400:
-        log("Flask error:", r.status_code, data)
-        msg = data.get("error") if isinstance(data, dict) else None
-        return None, msg or "The planner couldn't handle that request."
+        return None, "The planner sent an unreadable response."
+    if not isinstance(data, dict):
+        return None, "The planner sent an unreadable response."
+    if not response.ok:
+        return None, data.get("error") or "The planner couldn't handle that request."
     return data, None
 
 
-def join_words(items):
-    items = list(items)
-    if len(items) <= 1:
-        return "".join(items)
-    return ", ".join(items[:-1]) + " and " + items[-1]
+def course_label(course):
+    group = f"Grade {course['grade']}" if course.get("grade") else f"Level {course['level']}"
+    return f"{course['name']} ({course['code']}, {group})"
 
 
-def describe_impact(impact, names=None):
-    """Turn Flask's impact list (strings or dicts) into a list of short phrases."""
-    names = names or {}
-    bits = []
-    for item in impact:
-        if isinstance(item, str):
-            bits.append(item)
-        elif isinstance(item, dict):
-            label = item.get("name") or names.get(item.get("code")) or item.get("code") or "a course"
-            reason = item.get("reason") or item.get("message") or item.get("status")
-            bits.append(f"{label} ({reason})" if reason else label)
-    return bits
+def matching_courses(catalogue, query, grade=None):
+    query = query.strip().casefold()
+    matches = [
+        course for course in catalogue
+        if grade is None or course.get("grade") == grade
+    ]
+    exact = [
+        course for course in matches
+        if query in (course["code"].casefold(), course["name"].casefold())
+    ]
+    return exact or [
+        course for course in matches
+        if query in course["name"].casefold() or query in course["code"].casefold()
+    ]
 
 
-def summarize(data: dict) -> str:
-    """Turn Flask's roadmap into a few plain spoken sentences (used by plan_courses)."""
-    # Use a spoken_summary if Flask ever adds one.
-    if data.get("spoken_summary"):
-        return data["spoken_summary"]
+def resolve_course(catalogue, query, for_plan=False):
+    query = query.strip()
+    grade_match = re.match(r"grade\s+(9|10|11|12)\s+", query, re.IGNORECASE)
+    grade = int(grade_match[1]) if grade_match else None
+    name = query[grade_match.end():] if grade_match else query
+    matches = matching_courses(catalogue, name, grade)
+    if for_plan:
+        matches = [
+            course for course in matches
+            if not course.get("history_only") and course.get("grade") is not None
+        ]
+    if not matches:
+        return None, f"I couldn't find an available course matching {query}. Check the course code."
+    if len(matches) > 1:
+        choices = "; ".join(course_label(course) for course in matches[:5])
+        return None, f"Which course code did you mean? I found {choices}."
+    return matches[0], None
 
-    roadmap = data.get("roadmap") or []
+
+def prerequisite_text(options):
+    if not options:
+        return ""
+    if len(options) > 3:
+        return "one of the prerequisite options shown in the roadmap"
+    return " or ".join(" and ".join(option) for option in options)
+
+
+def describe_course(row):
+    status = row["status"]
+    if status == "unknown":
+        label = row.get("prerequisite_label", "Check with guidance")
+        note = row.get("prerequisite_note")
+        return f"{label}. {note}" if note else label
+    if status == "eligible":
+        return "you meet the prerequisites"
+    required = prerequisite_text(row.get("prerequisite_options"))
+    if status == "available_if_planned":
+        return f"available if you complete {required or 'the planned prerequisite'}"
+    if status == "blocked":
+        return f"blocked on this plan; it requires {required or 'a prerequisite'}"
+    return f"requires {required}" if required else status
+
+
+def summarize(data):
+    roadmap = data.get("roadmap", [])
     if not roadmap:
-        return "I couldn't find any courses for that pathway yet."
-
-    names = {c.get("code"): c.get("name", c.get("code")) for c in roadmap}
-    sentences = []
-
-    for grade in sorted({c.get("grade") for c in roadmap if c.get("grade") is not None}):
-        parts = []
-        for c in (c for c in roadmap if c.get("grade") == grade):
-            name = c.get("name", c.get("code", "a course"))
-            status = c.get("status", "")
-            if status == "completed":
-                continue
-            elif status == "eligible":
-                parts.append(f"{name}, which you can take now")
-            else:
-                reqs = [names.get(code, code) for code in c.get("requires", [])]
-                if reqs:
-                    parts.append(f"{name}, once you've finished {join_words(reqs)}")
-                else:
-                    parts.append(name)
-        if parts:
-            sentences.append(f"In Grade {grade}: {join_words(parts)}.")
-
-    # If Flask includes impact on a plan response, mention it too.
-    bits = describe_impact(data.get("impact") or [], names)
-    if bits:
-        sentences.append(f"This change affects {join_words(bits)}.")
-    return " ".join(sentences)
+        return "I couldn't find any upcoming courses for that request."
+    examples = [
+        f"Grade {row['grade']} {row['name']} ({row['code']}): {describe_course(row)}."
+        for row in roadmap[:5]
+    ]
+    if len(roadmap) > 5:
+        examples.append(f"The planner found {len(roadmap)} courses. Ask about a course code to narrow it down.")
+    return " ".join(examples)
 
 
-def summarize_impact(data: dict, change: str, course: str) -> str:
-    """Short spoken answer for what-if: impact first, no full roadmap re-read."""
-    if data.get("spoken_summary"):
-        return data["spoken_summary"]
-
-    roadmap = data.get("roadmap") or []
-    names = {c.get("code"): c.get("name", c.get("code")) for c in roadmap}
-
-    bits = describe_impact(data.get("impact") or [], names)
-    if not bits:
-        return f"Good news: choosing to {change} {course} doesn't affect any of your later courses."
-    return f"If you {change} {course}, this affects {join_words(bits)}."
-
-
-def student_is_known() -> bool:
-    return STUDENT["grade"] is not None
+def summarize_change(data):
+    changes = data.get("impact", [])
+    if not changes:
+        return "This change would leave the other courses' eligibility unchanged."
+    by_code = {row["code"]: row for row in data.get("roadmap", [])}
+    examples = []
+    for change in changes[:5]:
+        row = by_code.get(change["code"], change)
+        examples.append(f"{row.get('name', row['code'])} ({row['code']}): {describe_course(row)}.")
+    if len(changes) > 5:
+        examples.append(f"{len(changes)} courses are affected in total.")
+    return " ".join(examples)
 
 
 @mcp.tool()
-def plan_courses(grade: int, completed_courses: list[str], interests: str = "") -> str:
-    """Build a Grade 10-12 course roadmap for a high school student.
-    Use when the student says what grade they are in, which courses they have
-    completed, and what they are interested in (for example computer science).
-    completed_courses can be empty. interests can be empty if undecided."""
-    if grade not in (10, 11, 12):
-        return "I can plan for Grades 10, 11, and 12. Which grade are you in?"
-
-    STUDENT.update(grade=grade, completed=list(completed_courses or []), interests=interests or "")
-
-    if USE_STUB:
-        return ("In Grade 10: Computing Foundations, which you can take now. "
-                "In Grade 11: Programming, once you've finished Computing Foundations. "
-                "In Grade 12: Advanced Computing, once you've finished Programming.")
-
-    data, err = call_flask("/api/plan", {
-        "grade": STUDENT["grade"],
-        "completed": STUDENT["completed"],
-        "interests": STUDENT["interests"],
-    })
-    return err or summarize(data)
+def find_courses(query: str, grade: int | None = None) -> str:
+    """Search Ontario courses by name or code. Use this before a plan change when a code is unclear."""
+    if not query.strip():
+        return "Tell me a course name or code to look up."
+    data, error = call_flask("GET", "/api/courses")
+    if error:
+        return error
+    matches = matching_courses(data["courses"], query, grade)
+    if not matches:
+        return "I couldn't find a matching course."
+    return "; ".join(course_label(course) for course in matches[:5]) + "."
 
 
 @mcp.tool()
-def what_if(change: str, course: str, replace_with: str = "") -> str:
-    """Explain what would change in the student's roadmap if they add, swap,
-    or skip a course. Use for follow-ups after a roadmap was given, such as
-    'What if I skip Programming?'
-    change must be exactly one of: 'add', 'skip', 'swap'.
-    course is the course being added, skipped, or swapped out.
-    replace_with is only for 'swap': the course to take instead."""
-    change = (change or "").strip().lower()
+def plan_courses(
+    grade: int, completed_courses: list[str], interests: str = "",
+    planned_courses: list[str] | None = None,
+) -> str:
+    """Start a roadmap with the student's grade, completed course codes and optional planned course codes.
 
-    if not student_is_known():
-        return "I need to know a bit about you first. Tell me your grade, completed courses, and interests."
-    if change not in ("add", "skip", "swap"):
-        return "I can handle adding, skipping, or swapping a course. Which would you like?"
-    if not course:
+    Use find_courses to check codes if the student knows only a name. Use a course code
+    in interests for a focused answer, or use a subject such as mathematics.
+    """
+    if grade not in range(9, 13):
+        return "Which grade are you in, from Grade 9 to Grade 12?"
+    profile = {
+        "grade": grade,
+        "completed": [code.strip().upper() for code in completed_courses],
+        "interests": interests.strip() or "all",
+        "planned": [code.strip().upper() for code in (planned_courses or [])],
+    }
+    data, error = call_flask("POST", "/api/plan", profile)
+    if error:
+        return error
+    STUDENT.update(profile)
+    return summarize(data)
+
+
+@mcp.tool()
+def what_if(change: str, course: str, replace_with: str = "", apply_change: bool = False) -> str:
+    """Compare adding, skipping or swapping future courses after plan_courses.
+
+    Prefer course codes. For swap, provide the replacement course. Preview hypothetical
+    changes and set apply_change to true only when the student asks to make the change.
+    """
+    if not STUDENT:
+        return "Start with your grade and completed courses so I can build your roadmap."
+    change = change.strip().casefold()
+    if change not in {"add", "skip", "swap"}:
+        return "Do you want to add, skip or swap a course?"
+    if not course.strip():
         return "Which course are you asking about?"
-    if change == "swap" and not replace_with:
-        return f"What would you like to take instead of {course}?"
+    if change == "swap" and not replace_with.strip():
+        return f"What course would you like to take instead of {course}?"
 
-    if USE_STUB:
-        return f"If you {change} {course}, this affects Advanced Computing (it requires Programming)."
+    catalogue, error = call_flask("GET", "/api/courses")
+    if error:
+        return error
+    target, error = resolve_course(catalogue["courses"], course, for_plan=True)
+    if error:
+        return error
+    code = target["code"]
+    previous = STUDENT["planned"]
+    revised = previous.copy()
 
-    # NOTE: request shape for /api/what-if is a guess until Flask confirms it.
-    data, err = call_flask("/api/what-if", {
-        "grade": STUDENT["grade"],
-        "completed": STUDENT["completed"],
-        "interests": STUDENT["interests"],
-        "change": change,
-        "course": course,
-        "replace_with": replace_with,
+    if change == "add":
+        added = target
+    else:
+        if code not in revised:
+            return f"{course_label(target)} isn't in your current plan."
+        revised.remove(code)
+        added = None
+        if change == "swap":
+            added, error = resolve_course(catalogue["courses"], replace_with, for_plan=True)
+            if error:
+                return error
+
+    if added:
+        code = added["code"]
+        if added["grade"] < STUDENT["grade"] or code in STUDENT["completed"]:
+            return f"{course_label(added)} can't be added to the upcoming grades in this plan."
+        if code not in revised:
+            revised.append(code)
+    data, error = call_flask("POST", "/api/plan", {
+        **STUDENT, "planned": revised, "previous_planned": previous,
     })
-    return err or summarize_impact(data, change, course)
+    if error:
+        return error
+    if apply_change:
+        STUDENT["planned"] = revised
+    return summarize_change(data)
 
 
 @mcp.tool()
 def mark_course_completed(course: str) -> str:
-    """Record that the student has completed another course, for example
-    'I also finished Computing Foundations'."""
-    if not student_is_known():
-        return "Tell me your grade and courses first, then I can update them."
-    if course and course not in STUDENT["completed"]:
-        STUDENT["completed"].append(course)
-    return f"Got it. I've noted that you completed {course}."
+    """Record a course the student says they completed in the current VoiceOS session."""
+    if not STUDENT:
+        return "Start with your grade and completed courses so I can build your roadmap."
+    if not course.strip():
+        return "Which course did you complete?"
+    catalogue, error = call_flask("GET", "/api/courses")
+    if error:
+        return error
+    target, error = resolve_course(catalogue["courses"], course)
+    if error:
+        return error
+    code = target["code"]
+    if code not in STUDENT["completed"]:
+        STUDENT["completed"].append(code)
+    if code in STUDENT["planned"]:
+        STUDENT["planned"].remove(code)
+    return f"I've recorded {course_label(target)} as completed for this session."
 
 
 if __name__ == "__main__":
-    log(f"cantutor MCP server starting (stub={USE_STUB}, flask={FLASK_URL})")
+    print(f"CANtutor VoiceOS starting with planner at {FLASK_URL}", file=sys.stderr, flush=True)
     mcp.run(transport="stdio")

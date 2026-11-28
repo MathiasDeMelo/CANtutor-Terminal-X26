@@ -367,47 +367,101 @@ legend.field-label { margin-bottom: 16px; }
 .form-status.info { color: var(--muted); }
 
 /* ============================================================
-   ROADMAP
+   ROADMAP: directed graph from today to university
    ============================================================ */
-.roadmap-page { max-width: 1100px; margin: 0 auto; padding: 100px 24px 80px; }
+[hidden] { display: none !important; }   /* "hidden" always wins, even over display: flex */
 
-/* Each status has one colour, used by the legend dot and the card's left edge */
-.status-eligible             { --status-color: var(--green); }
-.status-conditional,
-.status-available_if_planned { --status-color: var(--amber); }
-.status-blocked              { --status-color: var(--red); }
-.status-unknown              { --status-color: var(--muted); }
+.roadmap-page { max-width: 1280px; margin: 0 auto; padding: 100px 24px 80px; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 20px; margin: -24px 0 36px; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); }
+/* One colour per state: legend dot, box edge and state text all use it */
+.state-done    { --state-color: var(--accent-1); }
+.state-ok      { --state-color: var(--green); }
+.state-blocked,
+.state-missing { --state-color: var(--red); }
+.state-skipped,
+.state-unknown { --state-color: var(--muted); }
+
+.roadmap-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin: -24px 0 20px; }
+.legend { display: flex; flex-wrap: wrap; gap: 20px; margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: 8px; }
-.legend li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--status-color); }
+.legend li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--state-color); }
+.roadmap-tip { margin: 0; font-size: 0.85rem; color: var(--muted); }
 
-/* Columns: as many as fit, each at least 240px wide */
-.roadmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; align-items: start; }
-.roadmap-col h3 {
-  margin: 0 0 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: var(--muted);
-}
-.roadmap-col h3 span { color: var(--text); }
-.roadmap-cards { display: flex; flex-direction: column; gap: 10px; }
+.voice-banner { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 20px; font-size: 0.85rem; color: var(--muted); }
+.voice-orb.small { width: 22px; height: 22px; }
+.voice-orb.small span { filter: blur(2px); }
 
-.course-card {
-  padding: 14px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--status-color);
+/* "Skipping MCR3U blocks MHF4U, MCV4U → Engineering closed." */
+.impact-row { display: flex; align-items: center; gap: 14px; min-height: 46px; margin-bottom: 20px; }
+.impact-banner {
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
   border-radius: 12px;
+  background: rgba(248, 113, 113, 0.06);
+  color: var(--red);
+  font-size: 0.92rem;
 }
-.course-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
-.course-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.03em; }
-.status-pill { font-size: 0.72rem; color: var(--status-color); white-space: nowrap; }
-.course-name { font-size: 0.92rem; }
-.course-req,
-.course-note { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
-.course-req strong { color: var(--text); font-weight: 500; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.link-btn { background: none; border: none; color: var(--muted); font: inherit; font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
+.link-btn:hover { color: var(--text); }
 
-.roadmap-empty { color: var(--muted); }
+/* ----- The graph ----- */
+.tree-scroll { overflow-x: auto; padding: 8px 0 16px; }
+.tree {
+  position: relative;          /* the line layer is positioned inside this box */
+  display: flex;
+  align-items: center;         /* columns centred vertically, so lines meet nicely */
+  gap: 80px;                   /* room for the lines between columns */
+  width: max-content;
+  min-width: 100%;
+}
+.tree-lines { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
+
+.tree-col { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; width: 180px; }
+.tree-col h3 { margin: 0 0 6px; font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.node {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  background: #0e1016;          /* solid, so lines behind don't show through */
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--state-color);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.node { cursor: pointer; transition: border-color 0.2s, transform 0.2s; }
+button.node:hover { border-color: var(--muted); border-left-color: var(--state-color); transform: translateY(-1px); }
+.node-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.node-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9rem; letter-spacing: 0.03em; }
+.node-state { font-size: 0.7rem; color: var(--state-color); white-space: nowrap; }
+.node-name { display: block; margin-top: 2px; font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.node.state-done    { background: rgba(94, 234, 212, 0.06); }
+.node.state-skipped { opacity: 0.5; }
+.node.state-skipped .node-code { text-decoration: line-through; }
+.node.state-blocked,
+.node.state-missing { border-style: dashed; border-left-style: solid; }
+
+/* University programs: the goal. Gradient border when open, red when blocked. */
+.node.program { padding: 16px 14px; }
+.program-name { display: block; font-size: 1rem; font-weight: 600; }
+.program-status { display: block; margin-top: 4px; font-size: 0.78rem; }
+.program-open {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#0e1016, #0e1016) padding-box,
+    linear-gradient(120deg, var(--accent-1), var(--accent-2), var(--accent-3)) border-box;
+}
+.program-open .program-status { color: var(--green); }
+.program-blocked { border: 1px dashed var(--red); opacity: 0.85; }
+.program-blocked .program-status { color: var(--red); }
+
+/* Lines */
+.edge { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 1.5; }
+.edge.to-program { stroke: var(--accent-2); stroke-opacity: 0.45; }
+.edge.lost { stroke: var(--red); stroke-opacity: 0.7; stroke-dasharray: 5 5; }
+
+.sample-note { margin: 24px 0 0; font-size: 0.78rem; color: var(--muted); opacity: 0.7; }

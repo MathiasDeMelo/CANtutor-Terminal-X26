@@ -102,20 +102,39 @@
     </form>
   </section>
 
-  <!-- ROADMAP: hidden until a plan arrives from Flask. app.js builds
-       one column per grade and one card per course inside #roadmap-grid. -->
+  <!-- ROADMAP: a directed graph from today to university.
+       app.js fills #roadmap-tree with columns (Grade 10 → 11 → 12 → University)
+       and draws lines from each course to the course or program it unlocks. -->
   <section class="roadmap-page" id="roadmap" hidden>
-    <h2 class="form-title">Your roadmap</h2>
+    <div id="voice-banner" class="voice-banner" hidden>
+      <div class="voice-orb small"><span></span><span></span><span></span></div>
+      From your VoiceOS conversation
+    </div>
+
+    <h2 class="form-title" id="roadmap-title">Your path</h2>
     <p class="form-hint" id="roadmap-summary"></p>
 
-    <ul class="legend" aria-label="What the colours mean">
-      <li class="status-eligible">Ready to take</li>
-      <li class="status-conditional">Needs a course first</li>
-      <li class="status-blocked">Missing a prerequisite</li>
-      <li class="status-unknown">Check with guidance</li>
-    </ul>
+    <div class="roadmap-controls">
+      <ul class="legend" aria-label="What the colours mean">
+        <li class="state-done">Done</li>
+        <li class="state-ok">On track</li>
+        <li class="state-blocked">Blocked</li>
+        <li class="state-skipped">Skipped</li>
+      </ul>
+      <p class="roadmap-tip">Click a course to see what happens if you skip it.</p>
+    </div>
 
-    <div class="roadmap" id="roadmap-grid"></div>
+    <div class="impact-row">
+      <p id="impact-banner" class="impact-banner" hidden></p>
+      <button type="button" id="reset-skips" class="link-btn" hidden>Reset</button>
+    </div>
+
+    <!-- Scrolls sideways on small screens -->
+    <div class="tree-scroll">
+      <div class="tree" id="roadmap-tree"></div>
+    </div>
+
+    <p class="sample-note">University requirements shown are a sample, not official.</p>
   </section>
 
   <script src="../static/app.js"></script>

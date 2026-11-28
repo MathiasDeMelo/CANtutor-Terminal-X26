@@ -241,7 +241,7 @@ const planForm = document.getElementById("plan-form");
 const planButton = document.getElementById("plan-btn");
 const planStatus = document.getElementById("plan-status");
 
-let currentPlan = null;   // the latest roadmap from Flask; drawn on screen in the next step
+let currentPlan = null;   // the latest response from Flask
 
 // kind = "error" (red) or "info" (grey). Empty text hides the line.
 function showPlanStatus(text, kind) {
@@ -301,8 +301,9 @@ planForm.addEventListener("submit", async event => {
   showPlanStatus("");
 
   try {
-    currentPlan = await requestPlan(request);
-    renderRoadmap(currentPlan, request);
+    voiceBanner.hidden = true;
+    skipped.clear();
+    await showPathway(request);
   } catch (err) {
     showPlanStatus(err.message, "error");
   } finally {
@@ -311,116 +312,365 @@ planForm.addEventListener("submit", async event => {
   }
 });
 
-// ---------- 7e. Draw the roadmap ----------
-// Flask sends a flat list of courses: { grade, code, name, status, prerequisite_options, ... }
-// We group them by grade and draw one card per course.
-const roadmapSection = document.getElementById("roadmap");
-const roadmapGrid = document.getElementById("roadmap-grid");
-const roadmapSummary = document.getElementById("roadmap-summary");
+// ---------- 7e. The pathway graph ----------
+// Shows only the courses that lead to the student's university program:
+//
+//   Grade 10 ──▶ Grade 11 ──▶ Grade 12 ──▶ University program
+//    MPM2D  ──▶  MCR3U   ──▶  MHF4U ──▶ MCV4U ──▶  Engineering
+//
+// Click a course to "skip" it: Flask works out what that blocks, and any
+// program that needed a blocked course turns red.
 
-// Short status text for the card. Flask's own label wins when it sends one.
-const STATUS_TEXT = {
-  eligible: "Ready",
-  conditional: "Needs a course first",
-  available_if_planned: "OK if you plan ahead",
-  blocked: "Missing prerequisite",
+// SAMPLE – not official. University admission requirements aren't in the backend yet.
+// Mathias will send these from Flask; then this list is replaced by his data.
+const SAMPLE_PROGRAMS = [
+  { name: "Engineering",      keywords: ["engineer"],                                     requires: ["ENG4U", "MHF4U", "MCV4U", "SCH4U", "SPH4U"] },
+  { name: "Computer Science", keywords: ["computer", "software", "coding", "programming", "cs"], requires: ["ENG4U", "MHF4U", "MCV4U"] },
+  { name: "Health Sciences",  keywords: ["health", "medic", "nurs", "doctor", "bio"],     requires: ["ENG4U", "SBI4U", "SCH4U", "MHF4U"] },
+  { name: "Business",         keywords: ["business", "commerce", "account", "finance", "econ"], requires: ["ENG4U", "MHF4U", "MDM4U"] }
+];
+
+const roadmapSection = document.getElementById("roadmap");
+const roadmapTitle = document.getElementById("roadmap-title");
+const roadmapSummary = document.getElementById("roadmap-summary");
+const roadmapTree = document.getElementById("roadmap-tree");
+const voiceBanner = document.getElementById("voice-banner");
+const impactBanner = document.getElementById("impact-banner");
+const resetSkipsButton = document.getElementById("reset-skips");
+
+let pathwayRequest = null;    // the student's answers the graph was built from
+let skipped = new Set();      // courses the student clicked to skip
+let edges = [];               // lines to draw: [{ from, to, className }]
+
+// Which programs to show: the ones matching the goal, or all of them if undecided/no match.
+function programsFor(goal) {
+  const text = (goal || "").toLowerCase();
+  const matches = SAMPLE_PROGRAMS.filter(program =>
+    program.keywords.some(word => new RegExp("\\b" + word).test(text)));
+  return matches.length ? matches : SAMPLE_PROGRAMS;
+}
+
+// Prefer university-prep alternatives when a course has several prerequisite options,
+// using the backend's own "pathway" label.
+function isUniversityRoute(code) {
+  const course = COURSES[code];
+  if (!course || !course.pathway) return true;
+  return /university|academic|open/i.test(course.pathway);
+}
+
+function courseGrade(code, rowsByCode) {
+  if (rowsByCode[code]) return rowsByCode[code].grade;
+  return COURSES[code] ? COURSES[code].grade : null;
+}
+
+// Walk backwards from the program requirements to find every course on the way.
+// When a course has alternatives ("MCR3U or MCT4C"), pick ONE so the graph stays simple:
+// one already completed > a university-route one > the first listed.
+// Grade 9 courses are left out: they're before the roadmap starts.
+function buildChain(requiredCodes, rowsByCode, completed) {
+  const chain = new Set();
+  const picks = {};   // code -> the prerequisite codes we drew lines from
+  const stack = [...requiredCodes];
+
+  while (stack.length) {
+    const code = stack.pop();
+    if (chain.has(code)) continue;
+    const grade = courseGrade(code, rowsByCode);
+    if (grade === null || grade < 10) continue;   // Grade 9 or level-based: before the roadmap
+    chain.add(code);
+    if (completed.has(code) || !rowsByCode[code]) continue;
+
+    const options = rowsByCode[code].prerequisite_options || [];
+    if (!options.length) continue;
+    const pick =
+      options.find(option => option.every(c => completed.has(c))) ||
+      options.find(option => option.every(c => isUniversityRoute(c) && (rowsByCode[c] || COURSES[c]))) ||
+      options[0];
+    picks[code] = pick;
+    stack.push(...pick);
+  }
+  return { chain, picks };
+}
+
+// Build the graph: two calls to Flask.
+//   1. Get every course's prerequisites, so we know which courses lead to the goal.
+//   2. Send that path as "planned" (minus anything skipped) – Flask marks what's blocked.
+async function showPathway(request, { scroll = true } = {}) {
+  pathwayRequest = request;
+  const completed = new Set(request.completed);
+  const programs = programsFor(request.interests === "all" ? "" : request.interests);
+  const required = [...new Set(programs.flatMap(program => program.requires))];
+
+  const base = { grade: request.grade, completed: request.completed, interests: "all" };
+  const first = await requestPlan(base);
+  const firstRows = {};
+  first.roadmap.forEach(row => { firstRows[row.code] = row; });
+
+  const { chain, picks } = buildChain(required, firstRows, completed);
+  const planned = [...chain].filter(code => firstRows[code] && !completed.has(code));
+  skipped = new Set([...skipped].filter(code => planned.includes(code)));
+
+  const plan = await requestPlan({
+    ...base,
+    planned: planned.filter(code => !skipped.has(code)),
+    previous_planned: planned
+  });
+  currentPlan = plan;
+  renderPathway({ request, plan, chain, picks, programs, completed, scroll });
+}
+
+// What state each course is in, for colour and lines.
+function courseState(code, rowsByCode, completed, grade) {
+  if (completed.has(code)) return "done";
+  if (skipped.has(code)) return "skipped";
+  const row = rowsByCode[code];
+  if (!row) return (courseGrade(code, rowsByCode) || 0) < grade ? "missing" : "unknown";
+  if (row.status === "blocked") return "blocked";
+  if (row.status === "unknown") return "unknown";
+  return "ok";
+}
+
+const STATE_TEXT = {
+  done: "Done ✓",
+  ok: "On track",
+  blocked: "Blocked",
+  missing: "Missing",
+  skipped: "Skipped",
   unknown: "Check with guidance"
 };
+const LOST = new Set(["blocked", "missing", "skipped"]);
 
-// prerequisite_options is a list of alternatives: [["MCR3U"], ["MCF3M"]]
-// -> "MCR3U or MCF3M". Codes inside one alternative are all required ("A and B").
-// Long lists are shortened so the card stays readable.
-function describeOptions(options) {
-  const alternatives = options.map(option => option.join(" and "));
-  if (alternatives.length > 3) {
-    return alternatives.slice(0, 2).join(", ") + ` or ${alternatives.length - 2} others`;
+function makeNode(code, label, state, clickable) {
+  const node = document.createElement(clickable ? "button" : "div");
+  if (clickable) {
+    node.type = "button";
+    node.title = state === "skipped" ? "Click to take this course again" : "Click to see what happens if you skip this";
+    node.addEventListener("click", () => toggleSkip(code));
   }
-  if (alternatives.length > 1) {
-    return alternatives.slice(0, -1).join(", ") + " or " + alternatives[alternatives.length - 1];
-  }
-  return alternatives[0];
+  node.className = "node state-" + state;
+  node.dataset.code = code;
+
+  const top = document.createElement("span");
+  top.className = "node-top";
+  const codeEl = document.createElement("span");
+  codeEl.className = "node-code";
+  codeEl.textContent = code;
+  const stateEl = document.createElement("span");
+  stateEl.className = "node-state";
+  stateEl.textContent = STATE_TEXT[state];
+  top.append(codeEl, stateEl);
+
+  const nameEl = document.createElement("span");
+  nameEl.className = "node-name";
+  nameEl.textContent = label;
+  node.append(top, nameEl);
+  return node;
 }
 
-function makeCourseCard(course) {
-  const card = document.createElement("article");
-  card.className = "course-card status-" + course.status;
-
-  const top = document.createElement("div");
-  top.className = "course-top";
-  const code = document.createElement("span");
-  code.className = "course-code";
-  code.textContent = course.code;
-  const pill = document.createElement("span");
-  pill.className = "status-pill";
-  pill.textContent = course.prerequisite_label || STATUS_TEXT[course.status] || course.status;
-  top.append(code, pill);
-
-  const name = document.createElement("div");
-  name.className = "course-name";
-  name.textContent = course.name;
-  card.append(top, name);
-
-  // "Needs ICS3U" – only when the student can't take it yet
-  const options = course.prerequisite_options;
-  if (course.status !== "eligible" && options && options.length) {
-    const req = document.createElement("p");
-    req.className = "course-req";
-    const codes = document.createElement("strong");
-    codes.textContent = describeOptions(options);
-    req.append("Needs ", codes);
-    card.append(req);
-  }
-
-  if (course.prerequisite_note) {
-    const note = document.createElement("p");
-    note.className = "course-note";
-    note.textContent = course.prerequisite_note;
-    card.append(note);
-  }
-  return card;
+function makeColumn(title, nodes) {
+  const column = document.createElement("div");
+  column.className = "tree-col";
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  column.append(heading, ...nodes);
+  return column;
 }
 
-function renderRoadmap(plan, request) {
-  roadmapGrid.replaceChildren();
-  const courses = plan.roadmap || [];
+function renderPathway({ request, plan, chain, picks, programs, completed, scroll }) {
+  const rowsByCode = {};
+  plan.roadmap.forEach(row => { rowsByCode[row.code] = row; });
+  const states = {};
+  chain.forEach(code => { states[code] = courseState(code, rowsByCode, completed, request.grade); });
 
-  const goal = request.interests === "all" ? "every subject" : `"${request.interests}"`;
+  // Programs: blocked if any required course is lost
+  const programResults = programs.map(program => ({
+    ...program,
+    missing: program.requires.filter(code => !states[code] || LOST.has(states[code]))
+  }));
+
+  // ----- Heading -----
+  const names = programs.map(program => program.name);
+  const years = 13 - request.grade;
+  roadmapTitle.textContent = names.length === 1 ? `Your path to ${names[0]}` : "Your paths to university";
   roadmapSummary.textContent =
-    `Grade ${request.grade} onward · ${goal} · ${courses.length} course${courses.length === 1 ? "" : "s"}`;
+    `Grade ${request.grade} → Grade 12 → University · ${years} school year${years === 1 ? "" : "s"} to go`;
+  renderImpact(plan, states, programResults);
 
-  if (courses.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "roadmap-empty";
-    empty.textContent = "No courses matched that goal. Try another subject, or tick \"Not sure yet\".";
-    roadmapGrid.append(empty);
-  }
+  // ----- Columns -----
+  roadmapTree.replaceChildren();
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.classList.add("tree-lines");
+  roadmapTree.append(svg);
 
-  // Group by grade: { 11: [...], 12: [...] }
-  const byGrade = {};
-  courses.forEach(course => {
-    (byGrade[course.grade] = byGrade[course.grade] || []).push(course);
+  const grades = [...new Set([...chain].map(code => courseGrade(code, rowsByCode)))]
+    .filter(grade => grade !== null)
+    .sort((a, b) => a - b);
+
+  grades.forEach(grade => {
+    const codes = [...chain].filter(code => courseGrade(code, rowsByCode) === grade).sort();
+    const nodes = codes.map(code => {
+      const name = rowsByCode[code] ? rowsByCode[code].name : (COURSES[code] ? COURSES[code].name : "");
+      const clickable = !completed.has(code) && grade >= request.grade;
+      return makeNode(code, name, states[code], clickable);
+    });
+    const label = grade < request.grade ? `Grade ${grade} · before now` : `Grade ${grade}`;
+    roadmapTree.append(makeColumn(label, nodes));
   });
 
-  Object.keys(byGrade).sort((a, b) => a - b).forEach(grade => {
-    const column = document.createElement("div");
-    column.className = "roadmap-col";
+  const programNodes = programResults.map(program => {
+    const node = document.createElement("div");
+    node.className = "node program " + (program.missing.length ? "program-blocked" : "program-open");
+    node.dataset.code = "program:" + program.name;
+    const title = document.createElement("span");
+    title.className = "program-name";
+    title.textContent = program.name;
+    const status = document.createElement("span");
+    status.className = "program-status";
+    status.textContent = program.missing.length ? "Blocked · needs " + program.missing.join(", ") : "Open";
+    node.append(title, status);
+    return node;
+  });
+  roadmapTree.append(makeColumn("University", programNodes));
 
-    const heading = document.createElement("h3");
-    const gradeText = document.createElement("span");
-    gradeText.textContent = "Grade " + grade;
-    heading.append(gradeText, ` · ${byGrade[grade].length}`);
-
-    const cards = document.createElement("div");
-    cards.className = "roadmap-cards";
-    byGrade[grade].forEach(course => cards.append(makeCourseCard(course)));
-
-    column.append(heading, cards);
-    roadmapGrid.append(column);
+  // ----- Lines -----
+  edges = [];
+  chain.forEach(code => {
+    (picks[code] || []).forEach(from => {
+      if (!chain.has(from)) return;
+      const lost = LOST.has(states[from]) || LOST.has(states[code]);
+      edges.push({ from, to: code, className: "edge" + (lost ? " lost" : "") });
+    });
+  });
+  programResults.forEach(program => {
+    program.requires.forEach(code => {
+      const lost = !states[code] || LOST.has(states[code]);
+      edges.push({ from: code, to: "program:" + program.name, className: "edge to-program" + (lost ? " lost" : "") });
+    });
   });
 
+  resetSkipsButton.hidden = skipped.size === 0;
   roadmapSection.hidden = false;
-  roadmapSection.scrollIntoView({ behavior: "smooth" });
+  requestAnimationFrame(drawLines);   // wait a frame so the boxes have their final positions
+  if (scroll) roadmapSection.scrollIntoView({ behavior: "smooth" });
 }
+
+// Smooth curve from the right edge of one box to the left edge of the next.
+function drawLines() {
+  const svg = roadmapTree.querySelector(".tree-lines");
+  if (!svg) return;
+  svg.replaceChildren();
+  svg.setAttribute("width", roadmapTree.scrollWidth);
+  svg.setAttribute("height", roadmapTree.scrollHeight);
+
+  const base = roadmapTree.getBoundingClientRect();
+  const nodes = {};
+  roadmapTree.querySelectorAll(".node").forEach(node => { nodes[node.dataset.code] = node; });
+
+  // Draw "lost" lines last so red sits on top
+  [...edges].sort((a, b) => a.className.includes("lost") - b.className.includes("lost")).forEach(edge => {
+    const a = nodes[edge.from];
+    const b = nodes[edge.to];
+    if (!a || !b) return;
+    const r1 = a.getBoundingClientRect();
+    const r2 = b.getBoundingClientRect();
+    const x1 = r1.right - base.left;
+    const y1 = r1.top + r1.height / 2 - base.top;
+    const x2 = r2.left - base.left;
+    const y2 = r2.top + r2.height / 2 - base.top;
+    if (x2 <= x1) return;
+    const bend = (x2 - x1) / 2;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
+    path.setAttribute("class", edge.className);
+    svg.append(path);
+  });
+}
+
+// One plain sentence about what the skips changed.
+function renderImpact(plan, states, programResults) {
+  if (skipped.size === 0) {
+    impactBanner.hidden = true;
+    return;
+  }
+  const blockedCourses = (plan.impact || []).filter(row => row.status === "blocked").map(row => row.code)
+    .filter(code => states[code]);
+  const blockedPrograms = programResults.filter(program => program.missing.length).map(program => program.name);
+  let text = `Skipping ${[...skipped].join(", ")}`;
+  if (blockedCourses.length) text += ` blocks ${blockedCourses.join(", ")}`;
+  text += blockedPrograms.length ? ` → ${blockedPrograms.join(", ")} closed.` : ". Your programs are still open.";
+  impactBanner.textContent = text;
+  impactBanner.hidden = false;
+}
+
+// Redraw after a skip changes, without scrolling the page
+async function rebuildPathway() {
+  try {
+    await showPathway(pathwayRequest, { scroll: false });
+  } catch (err) {
+    impactBanner.textContent = err.message;
+    impactBanner.hidden = false;
+  }
+}
+
+function toggleSkip(code) {
+  if (skipped.has(code)) skipped.delete(code);
+  else skipped.add(code);
+  rebuildPathway();
+}
+
+resetSkipsButton.addEventListener("click", () => {
+  skipped.clear();
+  rebuildPathway();
+});
+
+window.addEventListener("resize", drawLines);
+
+// ---------- 7f. Voice: show plans made through VoiceOS ----------
+// Every 2 seconds, ask Flask for the latest plan. When a NEW plan arrives that
+// came from VoiceOS (request.source === "voice"), fill in the form to match
+// and build the same pathway graph – so form and voice end in the same place.
+let lastLatestId = null;
+
+function fillFormFrom(request) {
+  const gradeRadio = document.querySelector(`input[name="grade"][value="${request.grade}"]`);
+  if (gradeRadio) gradeRadio.checked = true;
+  selected = (request.completed || []).filter(code => COURSES[code]);
+  renderChips();
+  const undecided = request.interests === "all";
+  undecidedBox.checked = undecided;
+  interestsInput.disabled = undecided;
+  interestsInput.value = undecided ? "" : request.interests;
+}
+
+async function pollLatest() {
+  try {
+    const response = await fetch("/api/latest");
+    if (response.status === 404) {     // no plan yet: the very next plan is new
+      if (lastLatestId === null) lastLatestId = 0;
+      return;
+    }
+    if (!response.ok) return;          // some other problem – try again in 2 seconds
+    const latest = await response.json();
+    if (lastLatestId === null) {       // first check: remember where we are, don't redraw old plans
+      lastLatestId = latest.id;
+      return;
+    }
+    if (latest.id === lastLatestId) return;
+    lastLatestId = latest.id;
+
+    if (latest.request && latest.request.source === "voice") {
+      fillFormFrom(latest.request);
+      skipped.clear();
+      voiceBanner.hidden = false;
+      await showPathway(readForm());
+    }
+  } catch {
+    // Flask is down: stay quiet, the page keeps showing what it has
+  }
+}
+
+setInterval(pollLatest, 2000);
+pollLatest();
 
 // ---------- 8. Start: fetch the courses as soon as the page loads ----------
 loadCourses();

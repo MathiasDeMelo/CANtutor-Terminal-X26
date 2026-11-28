@@ -2,39 +2,54 @@
 // app.js – course search with suggestions (form page)
 // ============================================================
 
-// ---------- 1. Course list ----------
-// PLACEHOLDER: same shape as Mathias' data/computing_courses.json
-// (course code -> { grade, name }). When the backend has an endpoint that
-// sends the full list, we replace this object with the real data.
-const COURSES = {
-  ICD2O: { grade: 10, name: "Digital Technology and Innovations in the Changing World" },
-  ICS2O: { grade: 10, name: "Introduction to Computer Studies" },
-  MPM2D: { grade: 10, name: "Principles of Mathematics" },
-  ENG2D: { grade: 10, name: "English" },
-  SNC2D: { grade: 10, name: "Science" },
-  ICS3U: { grade: 11, name: "Introduction to Computer Science" },
-  MCR3U: { grade: 11, name: "Functions" },
-  ENG3U: { grade: 11, name: "English" },
-  SPH3U: { grade: 11, name: "Physics" },
-  ICS4U: { grade: 12, name: "Computer Science" },
-  MHF4U: { grade: 12, name: "Advanced Functions" },
-  MCV4U: { grade: 12, name: "Calculus and Vectors" },
-  ENG4U: { grade: 12, name: "English" },
-  SPH4U: { grade: 12, name: "Physics" },
-  SCH4U: { grade: 12, name: "Chemistry" }
-};
-
-const MAX_SUGGESTIONS = 6;
+// ---------- 1. Course list (from Mathias' backend) ----------
+// Filled in by loadCourses() from GET /api/courses.
+// Stored as code -> course, e.g. COURSES["ICS3U"] = { code, name, grade, subject }
+let COURSES = {};
+const MAX_SUGGESTIONS = 8;
 
 // ---------- 2. Page elements ----------
 const searchInput = document.getElementById("course-search");
 const suggestionList = document.getElementById("course-suggestions");
 const chipList = document.getElementById("selected-courses");
+const courseStatus = document.getElementById("course-status");
 
 // ---------- 3. State: what the page currently "knows" ----------
 let selected = [];     // codes the student picked, e.g. ["ICS3U", "MCR3U"]
 let matches = [];      // codes currently shown in the dropdown
 let activeIndex = -1;  // which suggestion is highlighted by the arrow keys (-1 = none)
+
+// ---------- 3b. Load the course list from Flask ----------
+// The search box stays disabled until the courses arrive, so the student
+// can't type into an empty list. If Flask is down, we say so in plain words.
+async function loadCourses() {
+  searchInput.disabled = true;
+  searchInput.placeholder = "Loading courses…";
+  try {
+    const response = await fetch("/api/courses");
+    if (!response.ok) throw new Error("Server answered " + response.status);
+    const data = await response.json();
+
+    COURSES = {};
+    data.courses.forEach(course => { COURSES[course.code] = course; });
+
+    searchInput.disabled = false;
+    searchInput.placeholder = "e.g. ICS3U or Computer Science";
+    courseStatus.hidden = true;
+  } catch (err) {
+    console.error("Could not load courses:", err);
+    searchInput.placeholder = "Courses unavailable";
+    courseStatus.textContent = "Can't reach the course list right now. Make sure the backend is running, then refresh.";
+    courseStatus.hidden = false;
+  }
+}
+
+// Most courses have a grade; some (e.g. language levels) have a level instead.
+function gradeLabel(course) {
+  if (course.grade) return "Gr " + course.grade;
+  if (course.level) return "Level " + course.level;
+  return "";
+}
 
 // ---------- 4. Find courses that match what was typed ----------
 // Best matches first: code starts with it > a word in the name starts with it > it appears anywhere.
@@ -110,7 +125,7 @@ function renderSuggestions() {
 
     const gradeEl = document.createElement("span");
     gradeEl.className = "suggestion-grade";
-    gradeEl.textContent = "Gr " + COURSES[code].grade;
+    gradeEl.textContent = gradeLabel(COURSES[code]);
 
     item.append(codeEl, nameEl, gradeEl);
     // "mousedown" fires before the input loses focus, so the click isn't lost
@@ -198,3 +213,6 @@ searchInput.addEventListener("keydown", event => {
 
 // Close the dropdown when you click somewhere else
 searchInput.addEventListener("blur", () => setOpen(false));
+
+// ---------- 8. Start: fetch the courses as soon as the page loads ----------
+loadCourses();

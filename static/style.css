@@ -235,6 +235,10 @@ a.option { text-decoration: none; }   /* the form card is a link: no underline *
 }
 #course-search::placeholder { color: var(--muted); opacity: 0.6; }
 #course-search:focus { outline: none; border-color: var(--accent-1); }
+#course-search:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Shown only if the course list can't be loaded */
+.form-status { margin: 12px 0 0; color: var(--red); font-size: 0.9rem; }
 
 /* Dropdown of suggestions */
 .suggestions {

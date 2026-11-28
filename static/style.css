@@ -465,3 +465,33 @@ button.node:hover { border-color: var(--muted); border-left-color: var(--state-c
 .edge.lost { stroke: var(--red); stroke-opacity: 0.7; stroke-dasharray: 5 5; }
 
 .sample-note { margin: 24px 0 0; font-size: 0.78rem; color: var(--muted); opacity: 0.7; }
+
+
+/* ============================================================
+   VOICE PAGE
+   ============================================================ */
+.voice-page {
+  min-height: 100vh;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 120px 24px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.voice-orb.large { width: 140px; height: 140px; margin-bottom: 36px; }
+.voice-orb.large span { filter: blur(10px); }
+
+.voice-steps { margin: 0 0 36px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; }
+.voice-steps li {
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  line-height: 1.5;
+}
+.voice-steps li span { display: block; margin-bottom: 2px; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.voice-status { margin: 0; color: var(--accent-1); font-size: 0.95rem; }

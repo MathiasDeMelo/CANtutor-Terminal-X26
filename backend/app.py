@@ -1,5 +1,6 @@
 """Flask API for the course planner."""
 
+import json
 from pathlib import Path
 
 from flask import Flask, request, send_from_directory
@@ -10,6 +11,14 @@ from .what_if import compare_roadmaps
 
 ROOT = Path(__file__).resolve().parents[1]
 app = Flask(__name__, static_folder=str(ROOT / "static"))
+
+# University programs and the Grade 12 courses they require (sample data for now).
+# Shared by the web page and the VoiceOS plugin so both show the same roadmap.
+PROGRAMS = json.loads((ROOT / "data" / "sample_programs.json").read_text(encoding="utf-8"))
+
+# The most recent request that came from VoiceOS. The web page polls
+# GET /api/latest and rebuilds the roadmap when "id" changes.
+LATEST_VOICE = {"id": 0, "request": None}
 
 
 @app.get("/")
@@ -43,6 +52,18 @@ def courses():
     ]}
 
 
+@app.get("/api/programs")
+def programs():
+    return {"programs": PROGRAMS["programs"], "sample": True}
+
+
+@app.get("/api/latest")
+def latest():
+    if LATEST_VOICE["request"] is None:
+        return {"error": "No voice plan yet."}, 404
+    return LATEST_VOICE
+
+
 @app.post("/api/plan")
 def plan():
     profile = request.get_json(silent=True)
@@ -59,6 +80,10 @@ def plan():
         return {"error": "completed must be an array of course codes."}, 400
     if not isinstance(interests, str) or not interests.strip():
         return {"error": "interests must be a non-empty string."}, 400
+
+    if profile.get("source") == "voice":
+        LATEST_VOICE["id"] += 1
+        LATEST_VOICE["request"] = profile
 
     completed_codes = normalize_codes(completed)
     interest = interests.strip().casefold()

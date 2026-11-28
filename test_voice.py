@@ -1,33 +1,33 @@
-# test_voice.py
-"""Smoke test the VoiceOS tools against a running Flask planner."""
+"""Smoke test the VoiceOS tools against a running Flask planner.
+
+Run Flask first (python3 -m flask --app backend.app run --port 5001), then:
+    .venv/bin/python test_voice.py
+"""
 
 import voice_server as voice
 
 
 def main():
-    catalogue = voice.find_courses("ICS3U")
-    assert "ICS3U" in catalogue, catalogue
+    found = voice.find_courses("MCR3U")
+    assert "MCR3U" in found, found
 
-    initial = voice.plan_courses(10, [], "ICS4U")
-    assert "blocked on this plan" in initial, initial
+    plan = voice.plan_courses(10, ["MTH1W", "SNC1W", "ENL1W"], "engineering")
+    assert "Engineering is open" in plan, plan
 
-    added = voice.what_if("add", "ICS3U", apply_change=True)
-    assert "available if you complete ICS3U" in added, added
+    skip = voice.what_if("skip", "functions")
+    assert "Engineering is blocked" in skip, skip
+    assert voice.STUDENT["skipped"] == ["MCR3U"], voice.STUDENT
 
-    preview = voice.what_if("skip", "ICS3U")
-    assert "blocked on this plan" in preview, preview
-    assert voice.STUDENT["planned"] == ["ICS3U"], voice.STUDENT
+    back = voice.what_if("add", "functions")
+    assert "Engineering is open" in back, back
+    assert voice.STUDENT["skipped"] == [], voice.STUDENT
 
-    skipped = voice.what_if("skip", "ICS3U", apply_change=True)
-    assert "blocked on this plan" in skipped, skipped
-    assert voice.STUDENT["planned"] == [], voice.STUDENT
+    done = voice.mark_course_completed("MPM2D")
+    assert "MPM2D" in voice.STUDENT["completed"], voice.STUDENT
 
-    completed = voice.mark_course_completed("ICS3U")
-    assert "as completed" in completed, completed
-    assert voice.STUDENT["completed"] == ["ICS3U"], voice.STUDENT
-
-    for message in (initial, added, preview, skipped, completed):
-        print(message)
+    for message in (found, plan, skip, back, done):
+        print(message, "\n")
+    print("All voice tools work.")
 
 
 if __name__ == "__main__":

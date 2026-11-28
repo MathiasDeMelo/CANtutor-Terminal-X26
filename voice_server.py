@@ -1,4 +1,19 @@
-"""VoiceOS MCP tools backed by CANtutor's Flask planner."""
+"""VoiceOS plugin (MCP server) for GCai, backed by the Flask planner.
+
+VoiceOS starts this file (see voiceos.integration.json) and calls its tools when
+the student talks. It builds the SAME pathway as the web page:
+
+    courses the student needs  ->  Grade 10 -> 11 -> 12  ->  university program
+
+All prerequisite decisions come from Flask (POST /api/plan). Program requirements
+come from Flask (GET /api/programs). This file only picks which courses form the
+path and turns the result into short spoken sentences.
+
+The final request of every tool call is sent with "source": "voice", so Flask
+records it at GET /api/latest and the web page redraws the same roadmap.
+"""
+
+from __future__ import annotations
 
 import os
 import re
@@ -7,23 +22,36 @@ import sys
 import requests
 from mcp.server.fastmcp import FastMCP
 
-FLASK_URL = os.environ.get("FLASK_URL", "http://127.0.0.1:5000").rstrip("/")
-TIMEOUT = 10
+# Port 5001 because macOS AirPlay Receiver already uses 5000.
+# VoiceOS can set FLASK_URL from the plugin's Configure screen; empty means "use the default".
+FLASK_URL = (os.environ.get("FLASK_URL") or "http://127.0.0.1:5001").rstrip("/")
+TIMEOUT = 8   # VoiceOS asks for ~8 s timeouts on outgoing requests
 
-mcp = FastMCP("cantutor")
-STUDENT = {}
+mcp = FastMCP("gcai")
 
+# What we remember during one VoiceOS conversation.
+STUDENT = {}      # grade, completed, goal, skipped
+CACHE = {}        # catalogue + programs, fetched once
+
+
+def log(*args):
+    print(*args, file=sys.stderr, flush=True)   # never stdout: stdout carries the MCP messages
+
+
+# ---------- Talking to Flask ----------
 
 def call_flask(method, path, payload=None):
+    """Returns (data, error_sentence); exactly one is None."""
     try:
         response = requests.request(method, f"{FLASK_URL}{path}", json=payload, timeout=TIMEOUT)
     except requests.exceptions.Timeout:
         return None, "The planner is taking too long to respond. Please try again."
     except requests.exceptions.RequestException:
-        return None, "I can't reach the planner. Check that the CANtutor backend is running."
+        log("Flask unreachable at", FLASK_URL)
+        return None, "I can't reach the planner. Check that the GCai backend is running."
 
     if response.status_code == 404:
-        return None, "This server is missing the planner endpoint. Start the latest CANtutor backend."
+        return None, "This server is missing the planner endpoint. Start the latest GCai backend."
     try:
         data = response.json()
     except ValueError:
@@ -35,6 +63,24 @@ def call_flask(method, path, payload=None):
     return data, None
 
 
+def load_reference_data():
+    """Course catalogue and university programs, fetched once per session."""
+    if "courses" not in CACHE:
+        data, error = call_flask("GET", "/api/courses")
+        if error:
+            return error
+        CACHE["courses"] = data["courses"]
+        CACHE["by_code"] = {course["code"]: course for course in data["courses"]}
+    if "programs" not in CACHE:
+        data, error = call_flask("GET", "/api/programs")
+        if error:
+            return error
+        CACHE["programs"] = data["programs"]
+    return None
+
+
+# ---------- Finding courses by what the student says ----------
+
 def course_label(course):
     group = f"Grade {course['grade']}" if course.get("grade") else f"Level {course['level']}"
     return f"{course['name']} ({course['code']}, {group})"
@@ -42,205 +88,295 @@ def course_label(course):
 
 def matching_courses(catalogue, query, grade=None):
     query = query.strip().casefold()
-    matches = [
-        course for course in catalogue
-        if grade is None or course.get("grade") == grade
-    ]
-    exact = [
-        course for course in matches
-        if query in (course["code"].casefold(), course["name"].casefold())
-    ]
+    matches = [course for course in catalogue if grade is None or course.get("grade") == grade]
+    exact = [course for course in matches if query in (course["code"].casefold(), course["name"].casefold())]
     return exact or [
         course for course in matches
         if query in course["name"].casefold() or query in course["code"].casefold()
     ]
 
 
-def resolve_course(catalogue, query, for_plan=False):
+def resolve_course(query):
+    """'MCR3U', 'functions' or 'grade 11 functions' -> a catalogue course, or an error sentence."""
     query = query.strip()
+    if query.upper() in CACHE["by_code"]:
+        return CACHE["by_code"][query.upper()], None
+    if re.fullmatch(r"[A-Za-z]{3}[0-9][A-Za-z0-9]", query):
+        # A real-looking code that isn't in the catalogue (e.g. an older code like ENG1D):
+        # pass it through, Flask still checks it against prerequisites.
+        return {"code": query.upper(), "name": query.upper(), "grade": None}, None
     grade_match = re.match(r"grade\s+(9|10|11|12)\s+", query, re.IGNORECASE)
     grade = int(grade_match[1]) if grade_match else None
     name = query[grade_match.end():] if grade_match else query
-    matches = matching_courses(catalogue, name, grade)
-    if for_plan:
-        matches = [
-            course for course in matches
-            if not course.get("history_only") and course.get("grade") is not None
-        ]
+    matches = matching_courses(CACHE["courses"], name, grade)
+
+    # Prefer courses on the student's current path ("skip functions" -> MCR3U, not MCF3M)
+    on_path = [course for course in matches if course["code"] in STUDENT.get("chain", ())]
+    matches = on_path or matches
     if not matches:
-        return None, f"I couldn't find an available course matching {query}. Check the course code."
+        return None, f"I couldn't find a course matching {query}. Could you say the course code?"
     if len(matches) > 1:
-        choices = "; ".join(course_label(course) for course in matches[:5])
-        return None, f"Which course code did you mean? I found {choices}."
+        choices = "; ".join(course_label(course) for course in matches[:4])
+        return None, f"Which one did you mean? I found {choices}."
     return matches[0], None
 
 
-def prerequisite_text(options):
-    if not options:
-        return ""
-    if len(options) > 3:
-        return "one of the prerequisite options shown in the roadmap"
-    return " or ".join(" and ".join(option) for option in options)
+# ---------- Building the pathway (same rules as static/app.js) ----------
 
-
-def describe_course(row):
-    status = row["status"]
-    if status == "unknown":
-        label = row.get("prerequisite_label", "Check with guidance")
-        note = row.get("prerequisite_note")
-        return f"{label}. {note}" if note else label
-    if status == "eligible":
-        return "you meet the prerequisites"
-    required = prerequisite_text(row.get("prerequisite_options"))
-    if status == "available_if_planned":
-        return f"available if you complete {required or 'the planned prerequisite'}"
-    if status == "blocked":
-        return f"blocked on this plan; it requires {required or 'a prerequisite'}"
-    return f"requires {required}" if required else status
-
-
-def summarize(data):
-    roadmap = data.get("roadmap", [])
-    if not roadmap:
-        return "I couldn't find any upcoming courses for that request."
-    examples = [
-        f"Grade {row['grade']} {row['name']} ({row['code']}): {describe_course(row)}."
-        for row in roadmap[:5]
+def programs_for(goal):
+    """Programs whose keywords match the goal; all programs if undecided or no match."""
+    text = (goal or "").casefold()
+    matches = [
+        program for program in CACHE["programs"]
+        if any(re.search(r"\b" + re.escape(word), text) for word in program["keywords"])
     ]
-    if len(roadmap) > 5:
-        examples.append(f"The planner found {len(roadmap)} courses. Ask about a course code to narrow it down.")
-    return " ".join(examples)
+    return matches or CACHE["programs"]
 
 
-def summarize_change(data):
-    changes = data.get("impact", [])
-    if not changes:
-        return "This change would leave the other courses' eligibility unchanged."
-    by_code = {row["code"]: row for row in data.get("roadmap", [])}
-    examples = []
-    for change in changes[:5]:
-        row = by_code.get(change["code"], change)
-        examples.append(f"{row.get('name', row['code'])} ({row['code']}): {describe_course(row)}.")
-    if len(changes) > 5:
-        examples.append(f"{len(changes)} courses are affected in total.")
-    return " ".join(examples)
+def is_university_route(code):
+    pathway = CACHE["by_code"].get(code, {}).get("pathway")
+    return not pathway or re.search(r"university|academic|open", pathway, re.IGNORECASE) is not None
+
+
+def course_grade(code, rows):
+    if code in rows:
+        return rows[code]["grade"]
+    return CACHE["by_code"].get(code, {}).get("grade")
+
+
+def build_chain(required, rows, completed):
+    """Walk back from the program requirements. For alternatives, pick one:
+    completed > university route > first listed. Grade 9 and ungraded courses are left out."""
+    chain = set()
+    stack = list(required)
+    while stack:
+        code = stack.pop()
+        if code in chain:
+            continue
+        grade = course_grade(code, rows)
+        if grade is None or grade < 10:
+            continue
+        chain.add(code)
+        if code in completed or code not in rows:
+            continue
+        options = rows[code].get("prerequisite_options") or []
+        if not options:
+            continue
+        pick = (
+            next((o for o in options if all(c in completed for c in o)), None)
+            or next((o for o in options if all(is_university_route(c) and (c in rows or c in CACHE["by_code"]) for c in o)), None)
+            or options[0]
+        )
+        stack.extend(pick)
+    return chain
+
+
+def course_state(code, rows, completed, grade, skipped):
+    if code in completed:
+        return "done"
+    if code in skipped:
+        return "skipped"
+    row = rows.get(code)
+    if not row:
+        return "missing" if (course_grade(code, rows) or 0) < grade else "unknown"
+    if row["status"] == "blocked":
+        return "blocked"
+    if row["status"] == "unknown":
+        return "unknown"
+    return "ok"
+
+
+LOST = {"blocked", "missing", "skipped"}
+
+
+def build_pathway():
+    """Ask Flask about the student's path. Returns (result, error_sentence)."""
+    grade, completed = STUDENT["grade"], STUDENT["completed"]
+    programs = programs_for(STUDENT["goal"])
+    required = {code for program in programs for code in program["requires"]}
+    base = {"grade": grade, "completed": completed, "interests": "all"}
+
+    first, error = call_flask("POST", "/api/plan", base)
+    if error:
+        return None, error
+    first_rows = {row["code"]: row for row in first["roadmap"]}
+    chain = build_chain(required, first_rows, set(completed))
+    planned = sorted(code for code in chain if code in first_rows and code not in completed)
+    STUDENT["chain"] = chain
+    STUDENT["skipped"] = [code for code in STUDENT["skipped"] if code in planned]
+
+    # Final request: marked as voice so the web page shows the same roadmap
+    plan, error = call_flask("POST", "/api/plan", {
+        **base,
+        "planned": [code for code in planned if code not in STUDENT["skipped"]],
+        "previous_planned": planned,
+        "goal": STUDENT["goal"] or "all",
+        "source": "voice",
+    })
+    if error:
+        return None, error
+
+    rows = {row["code"]: row for row in plan["roadmap"]}
+    states = {code: course_state(code, rows, set(completed), grade, set(STUDENT["skipped"])) for code in chain}
+    results = [
+        {**program, "missing": [c for c in program["requires"] if states.get(c, "missing") in LOST]}
+        for program in programs
+    ]
+    return {"rows": rows, "states": states, "programs": results, "impact": plan.get("impact", [])}, None
+
+
+# ---------- Turning the pathway into speech ----------
+
+def name_of(code, rows=None):
+    if rows and code in rows:
+        return rows[code]["name"]
+    return CACHE["by_code"].get(code, {}).get("name", code)
+
+
+def join_words(items, word="and"):
+    items = list(items)
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + f" {word} " + items[-1]
+
+
+def program_sentence(results):
+    open_programs = [p["name"] for p in results if not p["missing"]]
+    blocked = [p for p in results if p["missing"]]
+    parts = []
+    if open_programs:
+        parts.append(f"{join_words(open_programs)} {'is' if len(open_programs) == 1 else 'are'} open")
+    for program in blocked:
+        missing = join_words(name_of(code) for code in program["missing"])
+        parts.append(f"{program['name']} is blocked because you'd be missing {missing}")
+    return "Right now " + join_words(parts) + "."
+
+
+def speak_path(result):
+    rows, states = result["rows"], result["states"]
+    sentences = []
+    if len(result["programs"]) == 1:
+        sentences.append(f"Here's your path to {result['programs'][0]['name']}.")
+        todo = [code for code, state in states.items() if state in ("ok", "unknown")]
+        for grade in sorted({course_grade(code, rows) for code in todo}):
+            names = sorted(name_of(code, rows) for code in todo if course_grade(code, rows) == grade)
+            sentences.append(f"In Grade {grade}: {join_words(names)}.")
+    else:
+        sentences.append(f"I've mapped {join_words(p['name'] for p in result['programs'])}.")
+    missing = sorted(code for code, state in states.items() if state == "missing")
+    if missing:
+        sentences.append(f"You haven't taken {join_words(name_of(c, rows) for c in missing)} yet, which blocks some later courses.")
+    sentences.append(program_sentence(result["programs"]))
+    sentences.append("Your roadmap is on the screen.")
+    return " ".join(sentences)
+
+
+# ---------- Tools VoiceOS can call ----------
+
+@mcp.tool()
+def plan_courses(grade: int, completed_courses: list[str], goal: str = "") -> str:
+    """Build the student's high school roadmap to a university program and show it on screen.
+    Use when the student says their grade, the courses they've finished, and what they
+    want to study (for example engineering or computer science). completed_courses can be
+    course codes or names and can be empty. goal can be empty if the student is undecided."""
+    if grade not in (10, 11, 12):
+        return "Which grade are you in: 10, 11 or 12?"
+    error = load_reference_data()
+    if error:
+        return error
+
+    completed = []
+    for spoken in completed_courses or []:
+        course, error = resolve_course(spoken)
+        if error:
+            return error
+        completed.append(course["code"])
+
+    STUDENT.clear()
+    STUDENT.update(grade=grade, completed=completed, goal=goal.strip(), skipped=[])
+    result, error = build_pathway()
+    return error or speak_path(result)
 
 
 @mcp.tool()
-def find_courses(query: str, grade: int | None = None) -> str:
-    """Search Ontario courses by name or code. Use this before a plan change when a code is unclear."""
-    if not query.strip():
-        return "Tell me a course name or code to look up."
-    data, error = call_flask("GET", "/api/courses")
+def what_if(change: str, course: str) -> str:
+    """Show what happens to the student's roadmap if they skip a course, or take back
+    a course they skipped. Use for follow-ups like 'What if I skip Functions?' or
+    'Okay, I'll take Chemistry after all'.
+    change must be 'skip' or 'add'. course is a course code or name."""
+    if not STUDENT:
+        return "First tell me your grade, the courses you've taken, and what you want to study."
+    change = change.strip().casefold()
+    if change not in ("skip", "add"):
+        return "I can show what happens if you skip a course, or add one back. Which course?"
+    error = load_reference_data()
     if error:
         return error
-    matches = matching_courses(data["courses"], query, grade)
+    target, error = resolve_course(course)
+    if error:
+        return error
+    code = target["code"]
+
+    if change == "skip":
+        if code not in STUDENT["chain"] or code in STUDENT["completed"]:
+            return f"{target['name']} isn't one of the courses left on your path, so skipping it changes nothing."
+        if code not in STUDENT["skipped"]:
+            STUDENT["skipped"].append(code)
+    elif code in STUDENT["skipped"]:
+        STUDENT["skipped"].remove(code)
+
+    result, error = build_pathway()
+    if error:
+        return error
+
+    if change == "add":
+        return f"Okay, {target['name']} is back on your path. " + program_sentence(result["programs"])
+    blocked = sorted(
+        row["code"] for row in result["impact"]
+        if row["status"] == "blocked" and row["code"] in result["states"]
+    )
+    rows = result["rows"]
+    effect = (f" blocks {join_words(f'Grade {course_grade(c, rows)} {name_of(c, rows)}' for c in blocked)}"
+              if blocked else " doesn't block any later course")
+    skipped_name = f"Grade {target['grade']} {target['name']}" if target.get("grade") else target["name"]
+    return f"Skipping {skipped_name}{effect}. " + program_sentence(result["programs"]) + " I've marked it on the screen."
+
+
+@mcp.tool()
+def mark_course_completed(course: str) -> str:
+    """Record a course the student says they already finished, then update the roadmap.
+    Use when the student says something like 'I also took Chemistry'."""
+    if not STUDENT:
+        return "First tell me your grade, the courses you've taken, and what you want to study."
+    error = load_reference_data()
+    if error:
+        return error
+    target, error = resolve_course(course)
+    if error:
+        return error
+    if target["code"] not in STUDENT["completed"]:
+        STUDENT["completed"].append(target["code"])
+    result, error = build_pathway()
+    if error:
+        return error
+    return f"Got it, I've added {target['name']}. " + program_sentence(result["programs"])
+
+
+@mcp.tool()
+def find_courses(query: str) -> str:
+    """Look up Ontario high school courses by name or code. Use when the student
+    isn't sure of a course's exact name or code."""
+    if not query.strip():
+        return "Tell me a course name or code to look up."
+    error = load_reference_data()
+    if error:
+        return error
+    matches = matching_courses(CACHE["courses"], query)
     if not matches:
         return "I couldn't find a matching course."
     return "; ".join(course_label(course) for course in matches[:5]) + "."
 
 
-@mcp.tool()
-def plan_courses(
-    grade: int, completed_courses: list[str], interests: str = "",
-    planned_courses: list[str] | None = None,
-) -> str:
-    """Start a roadmap with the student's grade, completed course codes and optional planned course codes.
-
-    Use find_courses to check codes if the student knows only a name. Use a course code
-    in interests for a focused answer, or use a subject such as mathematics.
-    """
-    if grade not in range(9, 13):
-        return "Which grade are you in, from Grade 9 to Grade 12?"
-    profile = {
-        "grade": grade,
-        "completed": [code.strip().upper() for code in completed_courses],
-        "interests": interests.strip() or "all",
-        "planned": [code.strip().upper() for code in (planned_courses or [])],
-    }
-    data, error = call_flask("POST", "/api/plan", profile)
-    if error:
-        return error
-    STUDENT.update(profile)
-    return summarize(data)
-
-
-@mcp.tool()
-def what_if(change: str, course: str, replace_with: str = "", apply_change: bool = False) -> str:
-    """Compare adding, skipping or swapping future courses after plan_courses.
-
-    Prefer course codes. For swap, provide the replacement course. Preview hypothetical
-    changes and set apply_change to true only when the student asks to make the change.
-    """
-    if not STUDENT:
-        return "Start with your grade and completed courses so I can build your roadmap."
-    change = change.strip().casefold()
-    if change not in {"add", "skip", "swap"}:
-        return "Do you want to add, skip or swap a course?"
-    if not course.strip():
-        return "Which course are you asking about?"
-    if change == "swap" and not replace_with.strip():
-        return f"What course would you like to take instead of {course}?"
-
-    catalogue, error = call_flask("GET", "/api/courses")
-    if error:
-        return error
-    target, error = resolve_course(catalogue["courses"], course, for_plan=True)
-    if error:
-        return error
-    code = target["code"]
-    previous = STUDENT["planned"]
-    revised = previous.copy()
-
-    if change == "add":
-        added = target
-    else:
-        if code not in revised:
-            return f"{course_label(target)} isn't in your current plan."
-        revised.remove(code)
-        added = None
-        if change == "swap":
-            added, error = resolve_course(catalogue["courses"], replace_with, for_plan=True)
-            if error:
-                return error
-
-    if added:
-        code = added["code"]
-        if added["grade"] < STUDENT["grade"] or code in STUDENT["completed"]:
-            return f"{course_label(added)} can't be added to the upcoming grades in this plan."
-        if code not in revised:
-            revised.append(code)
-    data, error = call_flask("POST", "/api/plan", {
-        **STUDENT, "planned": revised, "previous_planned": previous,
-    })
-    if error:
-        return error
-    if apply_change:
-        STUDENT["planned"] = revised
-    return summarize_change(data)
-
-
-@mcp.tool()
-def mark_course_completed(course: str) -> str:
-    """Record a course the student says they completed in the current VoiceOS session."""
-    if not STUDENT:
-        return "Start with your grade and completed courses so I can build your roadmap."
-    if not course.strip():
-        return "Which course did you complete?"
-    catalogue, error = call_flask("GET", "/api/courses")
-    if error:
-        return error
-    target, error = resolve_course(catalogue["courses"], course)
-    if error:
-        return error
-    code = target["code"]
-    if code not in STUDENT["completed"]:
-        STUDENT["completed"].append(code)
-    if code in STUDENT["planned"]:
-        STUDENT["planned"].remove(code)
-    return f"I've recorded {course_label(target)} as completed for this session."
-
-
 if __name__ == "__main__":
-    print(f"CANtutor VoiceOS starting with planner at {FLASK_URL}", file=sys.stderr, flush=True)
+    log(f"GCai VoiceOS plugin starting, planner at {FLASK_URL}")
     mcp.run(transport="stdio")

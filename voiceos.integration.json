@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "com.gcai.pathway-planner",
+  "version": "1.0.0",
+  "name": "GCai",
+  "summary": "Talk through your Grade 10–12 courses and see your roadmap to university.",
+  "description": "An AI guidance counsellor. Tell it your grade, the courses you've taken and what you want to study. It maps the courses you need, and shows what a skipped course would block. The roadmap also appears in the GCai web page.",
+  "publisher": { "id": "pub_gcai", "name": "GCai team" },
+  "repository": "https://github.com/MathiasDeMelo/CANtutor-Terminal-X26",
+  "categories": ["education"],
+  "runtime": { "kind": "local-mcp", "command": "/bin/bash", "args": ["start_voice_plugin.sh"] },
+  "permissions": [{ "kind": "network", "domains": ["127.0.0.1", "localhost"] }],
+  "preferences": [
+    {
+      "name": "FLASK_URL",
+      "title": "Planner address",
+      "description": "Where the GCai backend is running. Leave empty for http://127.0.0.1:5001.",
+      "type": "text",
+      "placeholder": "http://127.0.0.1:5001"
+    }
+  ],
+  "tools": [
+    {
+      "name": "plan_courses",
+      "title": "Plan my courses",
+      "description": "Build the student's high school roadmap to a university program and show it on screen. Use when the student says their grade, the courses they've finished, and what they want to study (for example engineering or computer science).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "grade": { "type": "integer", "description": "Current grade: 10, 11 or 12" },
+          "completed_courses": { "type": "array", "items": { "type": "string" }, "description": "Courses already finished, as codes or names. Can be empty." },
+          "goal": { "type": "string", "description": "What they want to study at university. Empty if undecided." }
+        },
+        "required": ["grade", "completed_courses"]
+      }
+    },
+    {
+      "name": "what_if",
+      "title": "What if I skip a course?",
+      "description": "Show what happens to the student's roadmap if they skip a course, or take back a course they skipped. Use for follow-ups like 'What if I skip Functions?' or 'Okay, I'll take Chemistry after all'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "change": { "type": "string", "enum": ["skip", "add"], "description": "skip a course, or add a skipped course back" },
+          "course": { "type": "string", "description": "Course code or name, e.g. MCR3U or Functions" }
+        },
+        "required": ["change", "course"]
+      }
+    },
+    {
+      "name": "mark_course_completed",
+      "title": "I finished a course",
+      "description": "Record a course the student says they already finished, then update the roadmap. Use when the student says something like 'I also took Chemistry'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "course": { "type": "string", "description": "Course code or name" }
+        },
+        "required": ["course"]
+      }
+    },
+    {
+      "name": "find_courses",
+      "title": "Find a course",
+      "description": "Look up Ontario high school courses by name or code. Use when the student isn't sure of a course's exact name or code.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "description": "Course name or code to search for" }
+        },
+        "required": ["query"]
+      }
+    }
+  ],
+  "asr": { "vocabulary": ["GCai", "MCR3U", "MHF4U", "MCV4U", "SCH4U", "SPH4U", "ENG4U", "ICS4U", "Advanced Functions", "Calculus and Vectors"] }
+}

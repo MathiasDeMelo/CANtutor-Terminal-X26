@@ -22,29 +22,41 @@ The organizers will reveal the problem statement on event day.
 
 ## Run Locally
 
-Run the Flask backend from a checkout containing the planner (currently `Mathias'-branch`):
+Everything runs on one Mac: the Flask backend, the web page, and the VoiceOS plugin.
 
-```powershell
-python -m pip install Flask
-python -B -m flask --app backend.app run
+**1. Backend + web page** (from the repo folder):
+
+```bash
+python3 -m pip install flask
+python3 -m flask --app backend.app run --port 5001
 ```
 
-Then, from the checkout containing `voice_server.py`, install the VoiceOS tool dependencies and test the connection:
+Open http://localhost:5001. Port 5001 because macOS AirPlay Receiver uses 5000.
 
-```powershell
-python -m pip install -r requirements-voice.txt
-python -B test_voice.py
+**2. VoiceOS plugin (one-time setup).** The plugin needs Python 3.10 or newer (`python3 --version`).
+If yours is older: `brew install python@3.12`, then use `python3.12` below.
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements-voice.txt
+.venv/bin/python test_voice.py      # with Flask running: should end with "All voice tools work."
 ```
 
-In VoiceOS, add a custom integration and use this command to launch it. Replace the example path with the path to your checkout:
+**3. Install the plugin in VoiceOS.** This repo folder is the plugin (`voiceos.integration.json`).
+In VoiceOS: **Settings → Agent Mode → Integrations → Install from folder**, choose this folder, approve.
+Older VoiceOS versions: **Settings → Integrations → Custom Integrations → Add**, with the launch command
+`/bin/bash /full/path/to/CANtutor-Terminal-X26/start_voice_plugin.sh`.
+After changing `voice_server.py`, press **Reload** on the integration.
 
-```text
-python "C:\path\to\voice_server.py"
-```
+**4. Use it.** Keep Flask running, open the web page, click **Talk to VoiceOS**, and say:
+"I'm in Grade 10, I took MTH1W, SNC1W and ENL1W, and I want to study engineering." Then: "What if I skip Functions?"
+The roadmap on the page updates within 2 seconds.
 
-If VoiceOS cannot find Python, use the full path printed by `(Get-Command python).Source` as the command. Use Agent Mode for the integration. Keep Flask running while testing. The VoiceOS tools use `http://127.0.0.1:5000` by default. To connect a different planner, set `FLASK_URL` in the environment used to launch the tool. [VoiceOS custom integration guide](https://www.voiceos.com/guide/build-mcp-integration)
+### How voice reaches the page
 
-The voice tools use the shared planner API for all calculations. The VoiceOS process holds the current voice profile and plan for its session. Connecting this state to the browser roadmap requires a shared session between the browser and VoiceOS.
+VoiceOS → `voice_server.py` (plugin) → Flask `POST /api/plan` with `"source": "voice"` → Flask remembers it at
+`GET /api/latest` → the page polls every 2 s and draws the same roadmap. University program requirements in
+`data/sample_programs.json` (served at `GET /api/programs`) are a **sample, not official**.
 
 ## Demo
 

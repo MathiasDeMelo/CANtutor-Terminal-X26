@@ -36,6 +36,10 @@ async function loadCourses() {
     searchInput.disabled = false;
     searchInput.placeholder = "e.g. ICS3U or Computer Science";
     courseStatus.hidden = true;
+
+    const programResponse = await fetch("/api/programs");
+    if (!programResponse.ok) throw new Error("Server answered " + programResponse.status);
+    PROGRAMS = (await programResponse.json()).programs;
   } catch (err) {
     console.error("Could not load courses:", err);
     searchInput.placeholder = "Courses unavailable";
@@ -321,14 +325,9 @@ planForm.addEventListener("submit", async event => {
 // Click a course to "skip" it: Flask works out what that blocks, and any
 // program that needed a blocked course turns red.
 
-// SAMPLE – not official. University admission requirements aren't in the backend yet.
-// Mathias will send these from Flask; then this list is replaced by his data.
-const SAMPLE_PROGRAMS = [
-  { name: "Engineering",      keywords: ["engineer"],                                     requires: ["ENG4U", "MHF4U", "MCV4U", "SCH4U", "SPH4U"] },
-  { name: "Computer Science", keywords: ["computer", "software", "coding", "programming", "cs"], requires: ["ENG4U", "MHF4U", "MCV4U"] },
-  { name: "Health Sciences",  keywords: ["health", "medic", "nurs", "doctor", "bio"],     requires: ["ENG4U", "SBI4U", "SCH4U", "MHF4U"] },
-  { name: "Business",         keywords: ["business", "commerce", "account", "finance", "econ"], requires: ["ENG4U", "MHF4U", "MDM4U"] }
-];
+// University programs and the Grade 12 courses they require.
+// Loaded from Flask (GET /api/programs) – the VoiceOS plugin uses the same list.
+let PROGRAMS = [];
 
 const roadmapSection = document.getElementById("roadmap");
 const roadmapTitle = document.getElementById("roadmap-title");
@@ -345,9 +344,9 @@ let edges = [];               // lines to draw: [{ from, to, className }]
 // Which programs to show: the ones matching the goal, or all of them if undecided/no match.
 function programsFor(goal) {
   const text = (goal || "").toLowerCase();
-  const matches = SAMPLE_PROGRAMS.filter(program =>
+  const matches = PROGRAMS.filter(program =>
     program.keywords.some(word => new RegExp("\\b" + word).test(text)));
-  return matches.length ? matches : SAMPLE_PROGRAMS;
+  return matches.length ? matches : PROGRAMS;
 }
 
 // Prefer university-prep alternatives when a course has several prerequisite options,
@@ -630,6 +629,7 @@ window.addEventListener("resize", drawLines);
 // came from VoiceOS (request.source === "voice"), fill in the form to match
 // and build the same pathway graph – so form and voice end in the same place.
 let lastLatestId = null;
+const voiceStatus = document.getElementById("voice-status");
 
 function fillFormFrom(request) {
   const gradeRadio = document.querySelector(`input[name="grade"][value="${request.grade}"]`);
@@ -659,9 +659,13 @@ async function pollLatest() {
     lastLatestId = latest.id;
 
     if (latest.request && latest.request.source === "voice") {
-      fillFormFrom(latest.request);
-      skipped.clear();
+      const request = latest.request;
+      fillFormFrom({ ...request, interests: request.goal || request.interests });
+      // Courses skipped in the conversation = planned before, minus planned now
+      const planned = request.planned || [];
+      skipped = new Set((request.previous_planned || []).filter(code => !planned.includes(code)));
       voiceBanner.hidden = false;
+      voiceStatus.textContent = "Got it! Your roadmap is below.";
       await showPathway(readForm());
     }
   } catch {

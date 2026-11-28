@@ -63,14 +63,24 @@ def main():
     manifest["runtime"] = theirs.get("runtime") or {"kind": "local-mcp", "command": "bun", "args": ["server.ts"]}
     (folder / "voiceos.integration.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    # server.ts: VoiceOS runs this with its own bun; it starts our Python voice server.
+    # Copy the voice server INTO the app folder: macOS blocks VoiceOS from reading files on
+    # the Desktop (privacy protection), but VoiceOS's own app folder is always readable.
+    # It only needs voice_server.py + the manifest; it reaches Flask over the network.
+    runtime_dir = folder / "gcai"
+    runtime_dir.mkdir(exist_ok=True)
+    shutil.copy2(REPO / "voice_server.py", runtime_dir / "voice_server.py")
+    shutil.copy2(REPO / "voiceos.integration.json", runtime_dir / "voiceos.integration.json")
+
+    # server.ts: VoiceOS runs this with its own bun; it starts the Python voice server.
     (folder / "server.ts").write_text(
-        "// Written by connect_voiceos_app.py: runs the GCai voice server from the project repo.\n"
-        f'const server = Bun.spawn(["/bin/bash", {json.dumps(str(REPO / "start_voice_plugin.sh"))}], {{\n'
+        "// Written by connect_voiceos_app.py: runs the GCai voice server (copied into ./gcai).\n"
+        'const server = Bun.spawn(["/usr/bin/python3", `${import.meta.dir}/gcai/voice_server.py`], {\n'
         '  stdin: "inherit",\n  stdout: "inherit",\n  stderr: "inherit",\n});\n'
         "process.exit(await server.exited);\n",
         encoding="utf-8",
     )
+    print("Copied voice server into", runtime_dir)
+    print("After changing voice_server.py, run this script again and restart VoiceOS.")
     print("Connected. Tools:", ", ".join(tool["name"] for tool in manifest["tools"]))
     print("Now in VoiceOS: Apps -> Custom -> My Apps -> the app -> Reload.")
 

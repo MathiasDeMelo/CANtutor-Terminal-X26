@@ -1,8 +1,14 @@
 # voice_server.py
 """
-CANtutor VoiceOS integration: an MCP server (stdio) that VoiceOS launches.
+CANtutor VoiceOS integration: an MCP server that VoiceOS connects to.
 Bridge: speech -> tool call -> Flask planner -> speakable text.
 All prerequisite logic lives in Flask; this file only formats the answer for speech.
+
+Two ways to run it:
+  - stdio (default):  python voice_server.py
+  - HTTP (for VoiceOS URL-based custom apps):
+        set MCP_TRANSPORT=http, then run python voice_server.py
+        address: http://127.0.0.1:8000/mcp
 """
 import os
 import sys
@@ -192,5 +198,13 @@ def mark_course_completed(course: str) -> str:
 
 
 if __name__ == "__main__":
-    log(f"cantutor MCP server starting (stub={USE_STUB}, flask={FLASK_URL})")
-    mcp.run(transport="stdio")
+    if os.environ.get("MCP_TRANSPORT") == "http":
+        # Web-address mode: VoiceOS connects to http://127.0.0.1:8000/mcp
+        mcp.settings.host = "127.0.0.1"
+        mcp.settings.port = 8000
+        log(f"cantutor MCP server on http://127.0.0.1:8000/mcp (stub={USE_STUB}, flask={FLASK_URL})")
+        mcp.run(transport="streamable-http")
+    else:
+        # Default: stdio mode
+        log(f"cantutor MCP server starting (stub={USE_STUB}, flask={FLASK_URL})")
+        mcp.run(transport="stdio")

@@ -140,45 +140,63 @@ def voice_done():
     return LATEST_VOICE
 
 
-# VoiceOS starts an Agent conversation when its Agent shortcut is double-tapped.
-# A web page can't press keys, but this local backend can (macOS only, and the app
-# running Flask needs Accessibility permission). The page falls back to showing the shortcut.
+# VoiceOS starts a hands-free Agent conversation when its Agent shortcut is double-tapped
+# (two taps within 500 ms). A web page can't press keys, but this local backend can:
+# it sends exact low-level key events (macOS only; the app running Flask needs
+# Accessibility permission). The page falls back to showing the shortcut.
 VOICEOS_CONFIG = Path.home() / "Library/Application Support/VoiceOS/config.json"
-KEY_NAMES = {"control": "control", "option": "option", "command": "command", "shift": "shift"}
+# VoiceOS key name -> (macOS key code, modifier flag)
+MODIFIER_KEYS = {
+    "control-left": (59, 0x40000), "control-right": (62, 0x40000), "control": (59, 0x40000),
+    "option-left": (58, 0x80000), "option-right": (61, 0x80000), "option": (58, 0x80000),
+    "command-left": (55, 0x100000), "command-right": (54, 0x100000), "command": (55, 0x100000),
+    "shift-left": (56, 0x20000), "shift-right": (60, 0x20000), "shift": (56, 0x20000),
+}
 
 
 def voiceos_agent_keys():
     try:
         shortcuts = json.loads(VOICEOS_CONFIG.read_text())["settings"]["keyboardShortcuts"]
         keys = next(s["keys"] for s in shortcuts if s.get("mode") == 3)   # mode 3 = Agent
-        names = [KEY_NAMES.get(key.split("-")[0]) for key in keys]
-        if names and all(names):
-            return names
+        if keys and all(key in MODIFIER_KEYS for key in keys):
+            return keys
     except (OSError, ValueError, KeyError, StopIteration):
         pass
-    return ["control", "option"]
+    return ["control-left", "option-left"]
+
+
+def double_tap_script(keys):
+    """JavaScript for Automation: press and release the keys twice, 150 ms apart."""
+    presses, releases, flags = [], [], 0
+    for key in keys:
+        code, flag = MODIFIER_KEYS[key]
+        flags |= flag
+        presses.append(f"send({code}, true, {flags});")
+    for key in reversed(keys):
+        code, flag = MODIFIER_KEYS[key]
+        flags &= ~flag
+        releases.append(f"send({code}, false, {flags});")
+    return f"""
+        ObjC.import("CoreGraphics");
+        function send(code, down, flags) {{
+          const e = $.CGEventCreateKeyboardEvent(null, code, down);
+          $.CGEventSetType(e, 12);      // modifier key changed
+          $.CGEventSetFlags(e, flags);
+          $.CGEventPost(0, e);
+        }}
+        function tap() {{ {" ".join(presses)} delay(0.06); {" ".join(releases)} }}
+        tap(); delay(0.15); tap();"""
 
 
 @app.post("/api/voice/start")
 def voice_start():
     keys = voiceos_agent_keys()
-    label = " + ".join(key.capitalize() for key in keys)
+    label = " + ".join(key.split("-")[0].capitalize() for key in keys)
     if sys.platform != "darwin":
         return {"started": False, "shortcut": label, "error": "Only works on macOS."}
-    combo = "{" + ", ".join(keys) + "}"
-    script = f"""
-        tell application "VoiceOS" to activate
-        delay 0.3
-        tell application "System Events"
-            repeat 2 times
-                key down {combo}
-                delay 0.06
-                key up {combo}
-                delay 0.12
-            end repeat
-        end tell"""
     try:
-        result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=6)
+        result = subprocess.run(["osascript", "-l", "JavaScript", "-e", double_tap_script(keys)],
+                                capture_output=True, text=True, timeout=6)
     except (OSError, subprocess.TimeoutExpired) as err:
         return {"started": False, "shortcut": label, "error": str(err)}
     if result.returncode != 0:

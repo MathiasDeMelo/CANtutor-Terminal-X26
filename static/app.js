@@ -832,14 +832,13 @@ async function startVoiceConversation() {
     const result = await response.json();
     voiceShortcut.textContent = result.shortcut || "Control + Option";
     if (result.started) {
-      voiceStatus.textContent = "VoiceOS is listening. Start talking!";
+      voiceStatus.textContent = "🎙️ VoiceOS is listening – just talk. Say “I'm done” when you're finished.";
       return;
     }
   } catch {
     // Flask unreachable: fall through to opening the app
   }
-  window.location.href = "voiceos://";
-  voiceStatus.textContent = "Press the shortcut below twice to start talking to VoiceOS.";
+  voiceStatus.textContent = "Press the shortcut below twice quickly, then just talk.";
 }
 
 voiceCard.addEventListener("click", () => setTimeout(startVoiceConversation, 400));

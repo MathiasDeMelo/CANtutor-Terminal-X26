@@ -554,6 +554,20 @@ function place(element, row, column, rowSpan = 1) {
   return element;
 }
 
+// Progress bar: how many courses on the path are done (and how many are blocked)
+function renderProgress(codes, states, programNames) {
+  const total = codes.length;
+  const done = codes.filter(code => states[code] === "done").length;
+  const blocked = codes.filter(code => LOST.has(states[code])).length;
+  document.getElementById("progress-label").textContent =
+    "Progress to " + (programNames.length === 1 ? programNames[0] : "university");
+  document.getElementById("progress-count").textContent =
+    `${done} of ${total} courses done` + (blocked ? ` · ${blocked} blocked` : "");
+  const fill = document.getElementById("progress-fill");
+  fill.style.width = total ? `${Math.round((done / total) * 100)}%` : "0%";
+  fill.classList.toggle("has-blocked", blocked > 0);
+}
+
 // Usual order when two courses of a subject are taken in the same grade
 const SEQUENCE = { MHF4U: 0, MCV4U: 1, MDM4U: 1 };
 
@@ -579,6 +593,7 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
   roadmapSummary.textContent =
     `Grade ${request.grade} → Grade 12 → University · ${years} school year${years === 1 ? "" : "s"} to go`;
   renderImpact(plan, states, programResults);
+  renderProgress(codes, states, names);
 
   // Order inside a cell: a course that needs another course from the same grade comes after it
   const step = {};

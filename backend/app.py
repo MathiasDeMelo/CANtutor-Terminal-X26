@@ -9,6 +9,7 @@ from pathlib import Path
 from flask import Flask, request, send_from_directory
 
 from .catalogue import COURSES, subject_for
+from .eligibility import meets_prerequisites
 from .course_history import infer_course_history
 from .graduation import graduation_checklist, read_requirements
 from .postsecondary import CATALOGUE as PROGRAM_CATALOGUE, matches_interest, program_matches
@@ -85,6 +86,7 @@ def courses():
 # Its requirements are the ones most matching programs in the sourced catalogue share.
 # Everyday senior courses (not specialised versions like EAE4U) that a general program can require
 EVERYDAY_COURSES = {"ENG", "MHF", "MCV", "MDM", "SPH", "SCH", "SBI", "ICS", "MCR", "SES", "BAF", "CHV"}
+GRADE_9_10 = {"ENL", "ENG", "MTH", "MPM", "SNC", "ICD", "ICS"}   # everyday Grade 9-11 codes
 GENERAL_AREAS = {
     "all": ["engineering", "computer science", "nursing", "business"],
 }
@@ -143,6 +145,40 @@ def programs():
         if found:
             result.append(general_program(area, found))
     return {"programs": result, "checked_on": PROGRAM_CATALOGUE.get("checked_on")}
+
+
+def expand_prerequisites(completed):
+    """A student who took a course also took its prerequisites, all the way back
+    (Grade 12 English -> Grade 11 -> Grade 10 -> Grade 9). Where a course accepts several
+    prerequisites, assume the everyday university-prep one."""
+    result = set(completed)
+    stack = list(completed)
+    while stack:
+        options = COURSES.get(stack.pop(), {}).get("options") or []
+        if not options or meets_prerequisites(options, result):
+            continue
+        pick = (
+            next((o for o in options if all(c[:3] in EVERYDAY_COURSES | GRADE_9_10 for c in o)), None)
+            or next((o for o in options if all(c in COURSES for c in o)), None)
+            or options[0]
+        )
+        for code in pick:
+            if code not in result:
+                result.add(code)
+                stack.append(code)
+    return result
+
+
+@app.post("/api/history/expand")
+def history_expand():
+    """{"completed": ["SPH4U"]} -> every course that must have come before it, too."""
+    profile = request.get_json(silent=True) or {}
+    stated = profile.get("completed", [])
+    if not is_course_list(stated):
+        return {"error": "completed must be an array of course codes."}, 400
+    stated = normalize_codes(stated)
+    expanded = expand_prerequisites(stated)
+    return {"completed": sorted(expanded), "assumed": sorted(expanded - stated)}
 
 
 @app.get("/api/latest")

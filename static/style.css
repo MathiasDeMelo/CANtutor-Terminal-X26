@@ -398,74 +398,80 @@ legend.field-label { margin-bottom: 16px; }
 .link-btn { background: none; border: none; color: var(--muted); font: inherit; font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
 .link-btn:hover { color: var(--text); }
 
-/* ----- The graph: subject bands (rows) × grades (columns), then "Where this leads" ----- */
+/* ----- The roadmap: one track per subject (rows) × grades (columns), then "Where this leads" ----- */
 .tree-scroll { overflow-x: auto; padding: 8px 0 16px; }
-.pathway { display: flex; align-items: flex-start; gap: 28px; width: max-content; }
+.pathway { display: flex; align-items: flex-start; gap: 28px; min-width: max-content; }
 
-.tree {
-  position: relative;          /* the line layer is positioned inside this box */
-  display: grid;               /* columns are set by app.js */
-  column-gap: 56px;            /* room for the lines between columns */
-  row-gap: 8px;
+.tracks { display: flex; flex-direction: column; gap: 10px; min-width: 760px; }
+.track {
+  position: relative;
+  display: grid;               /* columns set by app.js: subject | grades... | end */
   align-items: center;
+  column-gap: 18px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--lane-color, transparent) 6%, var(--surface));
+  border: 1px solid var(--border);
 }
-.tree > * { position: relative; z-index: 1; }
-.tree > .lane-band { z-index: 0; }
-.tree > .tree-lines { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; overflow: visible; }
+.track-header { background: none; border: none; padding-top: 0; padding-bottom: 0; }
+.track-header span { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.track-header .is-now { color: var(--accent-1); }
 
-.tree-header { margin: 0 0 6px; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.track-label { grid-row: 1; grid-column: 1; color: var(--lane-color); font-weight: 600; font-size: 0.92rem; }
 
-/* One tinted band per subject, so each row reads as one track */
-.lane-band {
-  align-self: stretch;
-  margin: 0 -14px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--lane-color) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--lane-color) 18%, transparent);
-}
-.lane-label {
+/* One straight line per subject, behind the courses */
+.track-line {
+  grid-row: 1;
   align-self: center;
-  color: var(--lane-color);
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  height: 2px;
+  margin-left: 20px;
+  background: color-mix(in srgb, var(--lane-color) 60%, transparent);
+  border-radius: 2px;
 }
+.track-line.lost { background: repeating-linear-gradient(90deg, var(--red) 0 6px, transparent 6px 11px); }
 
+.track-cell { grid-row: 1; position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; }
+.track-then { color: var(--muted); font-size: 0.9rem; }
+.track-end { grid-row: 1; position: relative; z-index: 1; justify-self: center; display: grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 50%; font-weight: 700; font-size: 0.9rem; }
+.track-end.ok { background: rgba(74, 222, 128, 0.15); color: var(--green); }
+.track-end.lost { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+
+/* Courses: code + name; filled = done, outline = to take, red dashed = blocked */
 .node {
   display: block;
-  width: 100%;
-  margin: 6px 0;
-  padding: 10px 12px;
-  background: #0e1016;          /* solid, so lines behind don't show through */
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--lane-color);
-  border-radius: 10px;
+  width: 170px;
+  padding: 9px 12px;
+  background: var(--bg);
+  border: 1.5px solid color-mix(in srgb, var(--lane-color) 70%, transparent);
+  border-radius: 12px;
   color: var(--text);
   font: inherit;
   text-align: left;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
-button.node { cursor: pointer; transition: border-color 0.2s, transform 0.2s; }
-button.node:hover { border-color: var(--lane-color); transform: translateY(-1px); }
+button.node { cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+button.node:hover { transform: translateY(-1px); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lane-color) 25%, transparent); }
 .node-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.node-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.92rem; font-weight: 600; letter-spacing: 0.03em; color: var(--lane-color); }
-.node-state { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+.node-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.92rem; font-weight: 700; letter-spacing: 0.03em; color: var(--lane-color); }
+.node-state { font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
 .node-name { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--text); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.node-required { display: block; margin-top: 6px; font-size: 0.68rem; color: var(--accent-2); }
+.node-required { display: block; margin-top: 4px; font-size: 0.68rem; color: var(--accent-2); }
 
-/* State is shown by the label and the box style; colour belongs to the subject */
-.node.state-done { background: color-mix(in srgb, var(--lane-color) 14%, #0e1016); }
+.node.state-done { background: color-mix(in srgb, var(--lane-color) 22%, var(--bg)); border-color: transparent; }
 .node.state-done .node-state { color: var(--text); }
-.node.state-skipped { opacity: 0.45; }
+.node.state-skipped { opacity: 0.4; border-style: dotted; }
 .node.state-skipped .node-code { text-decoration: line-through; }
 .node.state-blocked,
-.node.state-missing { border: 1px dashed var(--red); border-left: 3px solid var(--red); }
+.node.state-missing { border: 1.5px dashed var(--red); }
 .node.state-blocked .node-state,
 .node.state-missing .node-state { color: var(--red); }
 
-/* Lines: colour comes from the subject (set in app.js); red dashed when blocked */
-.edge { fill: none; stroke-width: 2; stroke-opacity: 0.8; }
-.edge.lost { stroke: var(--red); stroke-opacity: 0.85; stroke-dasharray: 5 5; }
+/* Legend: how to read it */
+.legend li.key-done::before    { background: var(--accent-1); }
+.legend li.key-todo::before    { background: transparent; border: 1.5px solid var(--accent-1); }
+.legend li.key-blocked::before { background: transparent; border: 1.5px dashed var(--red); }
+.legend li.key-required::before { display: none; }
+.legend li::before { box-sizing: border-box; }
 
 /* Arrow from the courses to where they lead */
 .pathway-arrow {

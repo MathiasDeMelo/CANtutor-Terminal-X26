@@ -410,6 +410,11 @@ def plan_courses(grade: int, completed_courses: list[str] = None, goal: str = ""
         elif course["code"] not in STUDENT["completed"]:
             STUDENT["completed"].append(course["code"])
 
+    # Taking a course means its prerequisites were taken too (Grade 12 Physics -> Grade 11 Physics...)
+    expanded, _ = call_flask("POST", "/api/history/expand", {"completed": STUDENT["completed"]})
+    if expanded:
+        STUDENT["completed"] = expanded["completed"]
+
     result, error = build_pathway()
     if error:
         return error

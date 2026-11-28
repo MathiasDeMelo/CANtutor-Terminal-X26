@@ -414,7 +414,24 @@ function buildChain(requiredCodes, rowsByCode, completed) {
 // Build the graph: two calls to Flask.
 //   1. Get every course's prerequisites, so we know which courses lead to the goal.
 //   2. Send that path as "planned" (minus anything skipped) – Flask marks what's blocked.
+// Taking a course means its prerequisites were taken too (Grade 12 English -> 11 -> 10 -> 9).
+// Flask works that out, so a Grade 12 course never shows its own prerequisites as missing.
+async function withPrerequisites(completedCodes) {
+  try {
+    const response = await fetch("/api/history/expand", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ completed: completedCodes })
+    });
+    if (response.ok) return (await response.json()).completed;
+  } catch {
+    // fall back to what the student entered
+  }
+  return completedCodes;
+}
+
 async function showPathway(request, { scroll = true } = {}) {
+  request = { ...request, completed: await withPrerequisites(request.completed) };
   pathwayRequest = request;
   const completed = new Set(request.completed);
   const goal = request.interests === "all" ? "all" : request.interests;
@@ -524,7 +541,7 @@ function makeNode(code, label, state, clickable, color, isRequired) {
   if (isRequired) {
     const badge = document.createElement("span");
     badge.className = "node-required";
-    badge.textContent = "🎓 Required for university";
+    badge.textContent = "🎓 Required";
     node.append(badge);
   }
   return node;
@@ -536,6 +553,9 @@ function place(element, row, column, rowSpan = 1) {
   element.style.gridColumn = String(column);
   return element;
 }
+
+// Usual order when two courses of a subject are taken in the same grade
+const SEQUENCE = { MHF4U: 0, MCV4U: 1, MDM4U: 1 };
 
 function renderPathway({ request, plan, chain, picks, programs, completed, scroll }) {
   const rowsByCode = {};
@@ -553,14 +573,14 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
   }));
 
   // ----- Heading -----
-  const sections = [...new Set(programResults.map(sectionOf))];
+  const names = programResults.map(program => program.name);
   const years = 13 - request.grade;
-  roadmapTitle.textContent = sections.length === 1 ? `Your path to ${sections[0]}` : "Your paths to university";
+  roadmapTitle.textContent = names.length === 1 ? `Your path to ${names[0]}` : "Your paths to university";
   roadmapSummary.textContent =
     `Grade ${request.grade} → Grade 12 → University · ${years} school year${years === 1 ? "" : "s"} to go`;
   renderImpact(plan, states, programResults);
 
-  // ----- Columns: one per grade, plus an extra step when a course needs another from the same grade -----
+  // Order inside a cell: a course that needs another course from the same grade comes after it
   const step = {};
   const stepOf = code => {
     if (step[code] !== undefined) return step[code];
@@ -571,105 +591,93 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
   };
   codes.forEach(stepOf);
 
-  const grades = [...new Set(codes.map(code => courseGrade(code, rowsByCode)))].sort((a, b) => a - b);
-  const firstColumn = {};
-  const headers = [];
-  let column = 2;                                   // column 1 holds the subject names
-  grades.forEach(grade => {
-    firstColumn[grade] = column;
-    const width = Math.max(...codes.filter(c => courseGrade(c, rowsByCode) === grade).map(c => step[c])) + 1;
-    for (let k = 0; k < width; k++) {
-      const label = k > 0 ? `Grade ${grade} · then` : grade < request.grade ? `Grade ${grade} · done` : `Grade ${grade}`;
-      headers.push({ label, column: column + k });
-    }
-    column += width;
-  });
-  const lastColumn = column - 1;
-  const columnOf = code => firstColumn[courseGrade(code, rowsByCode)] + step[code];
-
-  // ----- Rows: one band per subject; a band gets extra rows if two of its courses share a column -----
+  // ----- Table of subject tracks: one row per subject, one column per grade -----
+  const grades = [];
+  const firstGrade = Math.min(10, ...codes.map(code => courseGrade(code, rowsByCode)));
+  for (let g = Math.max(firstGrade, 10); g <= 12; g++) grades.push(g);
   const laneNames = [...new Set(codes.map(laneOf))].sort((a, b) => laneRank(a) - laneRank(b));
-  const unlocksSameLane = code => codes.some(c => (picks[c] || []).includes(code) && laneOf(c) === laneOf(code));
-  const rowOf = {};
-  const laneRows = [];
-  let row = 2;                                      // row 1 holds the grade headers
-  laneNames.forEach(lane => {
-    const byColumn = {};
-    codes.filter(code => laneOf(code) === lane).forEach(code => {
-      (byColumn[columnOf(code)] = byColumn[columnOf(code)] || []).push(code);
-    });
-    let height = 1;
-    Object.values(byColumn).forEach(list => {
-      list.sort((a, b) => unlocksSameLane(b) - unlocksSameLane(a) || a.localeCompare(b));
-      list.forEach((code, i) => { rowOf[code] = row + i; });
-      height = Math.max(height, list.length);
-    });
-    laneRows.push({ lane, row, height });
-    row += height;
-  });
+  const template = `130px repeat(${grades.length}, minmax(190px, 1fr)) 56px`;
 
-  // ----- Build the grid: headers, subject bands, lines layer, then courses on top -----
   roadmapTree.replaceChildren();
-  roadmapTree.style.gridTemplateColumns = `120px repeat(${lastColumn - 1}, 180px)`;
+  roadmapTree.className = "tracks";
 
-  headers.forEach(({ label, column }) => {
-    const h = document.createElement("h3");
-    h.className = "tree-header";
-    h.textContent = label;
-    roadmapTree.append(place(h, 1, column));
+  const header = document.createElement("div");
+  header.className = "track track-header";
+  header.style.gridTemplateColumns = template;
+  header.append(document.createElement("span"));
+  grades.forEach(g => {
+    const h = document.createElement("span");
+    h.textContent = g === request.grade ? `Grade ${g} · now` : g < request.grade ? `Grade ${g} · done` : `Grade ${g}`;
+    if (g === request.grade) h.className = "is-now";
+    header.append(h);
   });
+  header.append(document.createElement("span"));
+  roadmapTree.append(header);
 
-  laneRows.forEach(({ lane, row, height }) => {
-    const band = document.createElement("div");
-    band.className = "lane-band";
-    band.style.setProperty("--lane-color", laneColor(lane));
-    band.style.gridRow = `${row} / span ${height}`;
-    band.style.gridColumn = `1 / ${lastColumn + 1}`;
-    roadmapTree.append(band);
-  });
+  laneNames.forEach(lane => {
+    const color = laneColor(lane);
+    const inLane = codes.filter(code => laneOf(code) === lane);
+    const track = document.createElement("div");
+    track.className = "track";
+    track.style.gridTemplateColumns = template;
+    track.style.setProperty("--lane-color", color);
 
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.classList.add("tree-lines");
-  roadmapTree.append(svg);
-
-  laneRows.forEach(({ lane, row, height }) => {
-    const label = document.createElement("div");
-    label.className = "lane-label";
+    const label = document.createElement("span");
+    label.className = "track-label";
     label.textContent = lane;
-    label.style.setProperty("--lane-color", laneColor(lane));
-    roadmapTree.append(place(label, row, 1, height));
-  });
+    track.append(label);
 
-  codes.forEach(code => {
-    const name = rowsByCode[code] ? rowsByCode[code].name : (COURSES[code] ? COURSES[code].name : "");
-    const clickable = !completed.has(code) && courseGrade(code, rowsByCode) >= request.grade;
-    const node = makeNode(code, name, states[code], clickable, laneColor(laneOf(code)), requiredCodes.has(code));
-    roadmapTree.append(place(node, rowOf[code], columnOf(code)));
+    // the straight line through the row, from its first course to the end of the row
+    const firstIndex = grades.findIndex(g => inLane.some(code => courseGrade(code, rowsByCode) === g));
+    const line = document.createElement("span");
+    const laneLost = inLane.some(code => requiredCodes.has(code) && LOST.has(states[code]));
+    line.className = "track-line" + (laneLost ? " lost" : "");
+    line.style.gridColumn = `${firstIndex + 2} / -1`;
+    track.append(line);
+
+    grades.forEach((g, i) => {
+      const cell = document.createElement("div");
+      cell.className = "track-cell";
+      cell.style.gridColumn = String(i + 2);
+      inLane.filter(code => courseGrade(code, rowsByCode) === g)
+        .sort((a, b) => step[a] - step[b] || (SEQUENCE[a] || 0) - (SEQUENCE[b] || 0) || a.localeCompare(b))
+        .forEach((code, k) => {
+          if (k > 0) {
+            const then = document.createElement("span");
+            then.className = "track-then";
+            then.textContent = "→";
+            cell.append(then);
+          }
+          const name = rowsByCode[code] ? rowsByCode[code].name : (COURSES[code] ? COURSES[code].name : "");
+          const clickable = !completed.has(code) && g >= request.grade;
+          const node = makeNode(code, name, states[code], clickable, color, requiredCodes.has(code));
+          const needs = (picks[code] || []).filter(p => laneOf(p) !== lane);
+          if (needs.length) node.title = (node.title ? node.title + " · " : "") + "Needs " + needs.join(", ");
+          cell.append(node);
+        });
+      track.append(cell);
+    });
+
+    // end of row: is this subject's university requirement met?
+    const end = document.createElement("span");
+    const requiredHere = inLane.filter(code => requiredCodes.has(code));
+    end.className = "track-end";
+    if (requiredHere.length) {
+      const ok = requiredHere.every(code => !LOST.has(states[code]));
+      end.textContent = ok ? "✓" : "✗";
+      end.classList.add(ok ? "ok" : "lost");
+      end.title = ok ? "Requirement on track" : "Requirement blocked";
+    }
+    end.style.gridColumn = String(grades.length + 2);
+    track.append(end);
+    roadmapTree.append(track);
   });
 
   renderGoalPanel(programResults, states, completed);
 
-  // ----- Legend: the subjects on screen -----
-  roadmapLegend.replaceChildren(...laneNames.map(lane => {
-    const li = document.createElement("li");
-    li.textContent = lane;
-    li.style.setProperty("--lane-color", laneColor(lane));
-    return li;
-  }));
-
-  // ----- Lines: only prerequisite -> course, coloured by subject, red dashed when blocked -----
-  edges = [];
-  codes.forEach(code => {
-    (picks[code] || []).forEach(from => {
-      if (!states[from]) return;
-      const lost = LOST.has(states[from]) || LOST.has(states[code]);
-      edges.push({ from, to: code, color: laneColor(laneOf(from)), className: "edge" + (lost ? " lost" : "") });
-    });
-  });
-
+  edges = [];   // no lines to draw: each row has its own straight track
   resetSkipsButton.hidden = skipped.size === 0;
   roadmapSection.hidden = false;
-  requestAnimationFrame(drawLines);   // wait a frame so the boxes have their final positions
   if (scroll) roadmapSection.scrollIntoView({ behavior: "smooth" });
 }
 

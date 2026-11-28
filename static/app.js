@@ -607,7 +607,14 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
   const firstGrade = Math.min(10, ...codes.map(code => courseGrade(code, rowsByCode)));
   for (let g = Math.max(firstGrade, 10); g <= 12; g++) grades.push(g);
   const laneNames = [...new Set(codes.map(laneOf))].sort((a, b) => laneRank(a) - laneRank(b));
-  const template = `130px repeat(${grades.length}, minmax(190px, 1fr)) 56px`;
+  // Column widths fit the busiest cell of each grade (e.g. MHF4U → MCV4U), the same for every row
+  const NODE_WIDTH = 170, ARROW_WIDTH = 26;
+  const widths = grades.map(g => {
+    const most = Math.max(1, ...laneNames.map(lane =>
+      codes.filter(code => laneOf(code) === lane && courseGrade(code, rowsByCode) === g).length));
+    return most * NODE_WIDTH + (most - 1) * ARROW_WIDTH;
+  });
+  const template = `110px ${widths.map(w => w + "px").join(" ")} 36px`;
 
   roadmapTree.replaceChildren();
   roadmapTree.className = "tracks";

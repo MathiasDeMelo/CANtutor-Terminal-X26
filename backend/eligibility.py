@@ -2,4 +2,6 @@
 
 
 def meets_prerequisites(required, completed):
-    return all(code in completed for code in required)
+    return required == [] or any(
+        all(code in completed for code in option) for option in (required or [])
+    )

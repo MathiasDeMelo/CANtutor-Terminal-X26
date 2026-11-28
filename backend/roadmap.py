@@ -1,51 +1,109 @@
-"""Build the Grade 10–12 plan using the eligibility checks."""
+"""Build and focus the roadmap for Grades 9–12."""
 
-import json
-from pathlib import Path
-
+from .catalogue import COURSES, subject_for
 from .eligibility import meets_prerequisites
 
-COURSES_PATH = Path(__file__).resolve().parents[1] / "data" / "computing_courses.json"
-COURSES = json.loads(COURSES_PATH.read_text(encoding="utf-8"))
+
+def project_credits(rules, credits, allow_unknown=False):
+    """Find planned courses that can be taken in some order within this grade."""
+    pending = set(rules)
+    while pending:
+        reachable = {
+            code for code in pending
+            if meets_prerequisites(rules[code], credits)
+            or (allow_unknown and rules[code] is None)
+        }
+        if not reachable:
+            break
+        credits.update(reachable)
+        pending -= reachable
 
 
-def build_roadmap(grade, completed, interests, planned=None):
-    if interests != "computing":
-        return []
-
+def build_roadmap(grade, completed, planned=None):
     roadmap = []
-    projected_credits = {}
-    for code, course in sorted(COURSES.items(), key=lambda item: item[1]["grade"]):
-        course_grade = course["grade"]
-        if course_grade < grade or code in completed:
-            continue
+    projected = set(completed)
+    possible = set(completed)
+    for course_grade in range(grade, 13):
+        candidates = {
+            code: course
+            for code, course in COURSES.items()
+            if course["grade"] == course_grade
+            and code not in completed
+            and not course.get("history_only")
+        }
+        if planned:
+            rules = {code: candidates[code].get("options") for code in planned & candidates.keys()}
+            project_credits(rules, projected)
+            project_credits(rules, possible, allow_unknown=True)
 
-        required = course["requires"]
-        if meets_prerequisites(required, completed):
-            status = "eligible"
-        elif planned is None:
-            status = "conditional"
-        else:
-            earlier_planned = {
-                credit for credit, credit_grade in projected_credits.items()
-                if credit_grade < course_grade
-            }
-            if meets_prerequisites(required, completed | earlier_planned):
+        for code, course in candidates.items():
+            options = course.get("options")
+            if options is None:
+                status = "unknown"
+            elif meets_prerequisites(options, completed):
+                status = "eligible"
+            elif planned is None:
+                status = "conditional"
+            elif meets_prerequisites(options, projected):
                 status = "available_if_planned"
+            elif meets_prerequisites(options, possible):
+                status = "unknown"
             else:
                 status = "blocked"
 
-        if planned is not None and code in planned and status != "blocked":
-            projected_credits[code] = course_grade
-
-        roadmap.append(
-            {
+            required = dict.fromkeys(credit for option in options or [] for credit in option)
+            row = {
                 "grade": course_grade,
                 "code": code,
                 "name": course["name"],
                 "status": status,
-                "requires": required,
+                "requires": list(required),
+                "prerequisite_options": options,
             }
-        )
+            if status == "unknown":
+                row["prerequisite_label"] = course.get("label", "Check with guidance")
+                row["prerequisite_note"] = (
+                    "Ask which prerequisite applies to this course."
+                    if options is None
+                    else "Confirm the requirements for your planned prerequisite courses with guidance."
+                )
+            if "note" in course:
+                row["prerequisite_note"] = course["note"]
+                if "source" in course:
+                    row["prerequisite_source"] = course["source"]
+            roadmap.append(row)
 
     return roadmap
+
+
+def focus_roadmap(roadmap, interests, extra_codes=()):
+    if interests == "all":
+        return roadmap
+
+    aliases = {
+        "computing": "computer studies",
+        "computer science": "computer studies",
+        "math": "mathematics",
+        "maths": "mathematics",
+        "gym": "health and physical education",
+    }
+    search = aliases.get(interests, interests)
+    selected = set()
+    for row in roadmap:
+        code = row["code"]
+        label = f'{code} {row["name"]} {subject_for(code)}'
+        if search in label.casefold():
+            selected.add(code)
+    if not selected and not COURSES.get(interests.upper(), {}).get("history_only"):
+        return roadmap
+
+    selected.update(extra_codes)
+    by_code = {row["code"]: row for row in roadmap}
+    pending = list(selected)
+    while pending:
+        row = by_code.get(pending.pop())
+        if row:
+            additional = set(row["requires"]) - selected
+            selected.update(additional)
+            pending.extend(additional)
+    return [row for row in roadmap if row["code"] in selected]

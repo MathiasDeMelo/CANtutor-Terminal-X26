@@ -2,7 +2,8 @@
 
 from flask import Flask, request
 
-from .roadmap import build_roadmap
+from .catalogue import COURSES, subject_for
+from .roadmap import build_roadmap, focus_roadmap
 from .what_if import compare_roadmaps
 
 app = Flask(__name__)
@@ -16,6 +17,22 @@ def is_course_list(value):
 
 def normalize_codes(codes):
     return {code.strip().upper() for code in codes}
+
+
+@app.get("/api/courses")
+def courses():
+    return {"courses": [
+        {
+            "code": code,
+            "name": course["name"],
+            "grade": course["grade"],
+            "subject": subject_for(code),
+            **({"history_only": True} if course.get("history_only") else {}),
+            **({"level": course["level"]} if "level" in course else {}),
+            **({"pathway": course["pathway"]} if course.get("pathway") else {}),
+        }
+        for code, course in COURSES.items()
+    ]}
 
 
 @app.post("/api/plan")
@@ -38,7 +55,8 @@ def plan():
     completed_codes = normalize_codes(completed)
     interest = interests.strip().casefold()
     if "planned" not in profile and "previous_planned" not in profile:
-        return {"roadmap": build_roadmap(grade, completed_codes, interest), "impact": []}
+        roadmap = build_roadmap(grade, completed_codes)
+        return {"roadmap": focus_roadmap(roadmap, interest), "impact": []}
 
     planned = profile.get("planned")
     previous_planned = profile.get("previous_planned", [])
@@ -47,8 +65,10 @@ def plan():
     if not is_course_list(previous_planned):
         return {"error": "previous_planned must be an array of course codes."}, 400
 
-    revised = build_roadmap(grade, completed_codes, interest, normalize_codes(planned))
-    previous = build_roadmap(
-        grade, completed_codes, interest, normalize_codes(previous_planned)
-    )
-    return {"roadmap": revised, "impact": compare_roadmaps(previous, revised)}
+    planned_codes = normalize_codes(planned)
+    previous_codes = normalize_codes(previous_planned)
+    revised = build_roadmap(grade, completed_codes, planned_codes)
+    previous = build_roadmap(grade, completed_codes, previous_codes)
+    impact = compare_roadmaps(previous, revised)
+    visible_codes = planned_codes | previous_codes | {row["code"] for row in impact}
+    return {"roadmap": focus_roadmap(revised, interest, visible_codes), "impact": impact}

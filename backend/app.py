@@ -4,6 +4,7 @@ from flask import Flask, request
 
 from .catalogue import COURSES, subject_for
 from .course_history import infer_course_history
+from .graduation import graduation_checklist, read_requirements
 from .postsecondary import program_matches
 from .roadmap import build_roadmap, focus_roadmap
 from .what_if import compare_roadmaps
@@ -28,17 +29,22 @@ def course_codes(profile, field, default=None):
     return normalize_codes(value)
 
 
-def read_student(profile):
-    if not isinstance(profile, dict):
-        raise ValueError("Send a JSON object with grade, completed, and interests.")
+def read_course_profile(profile):
     grade = profile.get("grade")
-    interests = profile.get("interests")
     if type(grade) is not int or grade not in range(9, 13):
         raise ValueError("grade must be an integer from 9 to 12.")
     completed = course_codes(profile, "completed")
+    in_progress = course_codes(profile, "in_progress", []) - completed
+    return grade, completed, in_progress
+
+
+def read_student(profile):
+    if not isinstance(profile, dict):
+        raise ValueError("Send a JSON object with grade, completed, and interests.")
+    grade, completed, in_progress = read_course_profile(profile)
+    interests = profile.get("interests")
     if not isinstance(interests, str) or not interests.strip():
         raise ValueError("interests must be a non-empty string.")
-    in_progress = course_codes(profile, "in_progress", []) - completed
     exceptions = course_codes(profile, "prerequisite_exceptions", [])
     return grade, completed, interests.strip().casefold(), in_progress, exceptions
 
@@ -83,6 +89,21 @@ def plan():
     if grade == 12:
         result["course_history"] = infer_course_history(completed, in_progress, exceptions)
     return result
+
+
+@app.post("/api/graduation")
+def graduation():
+    profile = request.get_json(silent=True)
+    try:
+        if not isinstance(profile, dict):
+            raise ValueError("Send a JSON object with grade, grade9_start_year, and completed.")
+        grade, completed, in_progress = read_course_profile(profile)
+        planned = course_codes(profile, "planned", []) - completed
+        requirements = read_requirements(profile)
+    except ValueError as error:
+        return {"error": str(error)}, 400
+
+    return graduation_checklist(grade, completed, in_progress, planned, requirements)
 
 
 @app.post("/api/postsecondary/matches")

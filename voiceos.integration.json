@@ -95,6 +95,15 @@
       }
     },
     {
+      "name": "build_roadmap",
+      "title": "Build my roadmap",
+      "description": "Build the student's roadmap on the web page. Use when the student says they're done, finished, ready, or asks to build or show their roadmap.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "mark_course_completed",
       "title": "I finished a course",
       "description": "Record a course the student says they already finished, then update the roadmap. Use when the student says something like 'I also took Chemistry'.",

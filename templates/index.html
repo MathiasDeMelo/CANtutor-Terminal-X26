@@ -63,7 +63,7 @@
     <ol class="voice-steps">
       <li><span>Tell it about you</span>“I'm in Grade 10, I took MTH1W, SNC1W and ENL1W, and I want to study engineering.”</li>
       <li><span>Ask what if</span>“What if I skip Functions?”</li>
-      <li><span>Change your mind</span>“Okay, I'll take Functions after all.”</li>
+      <li><span>Finish</span>“I'm done, build my roadmap.”</li>
     </ol>
 
     <button type="button" class="secondary-btn" id="voice-start">Start talking</button>
@@ -159,10 +159,15 @@
 
     <!-- Scrolls sideways on small screens -->
     <div class="tree-scroll">
-      <div class="tree" id="roadmap-tree"></div>
+      <div class="pathway">
+        <div class="tree" id="roadmap-tree"></div>
+        <div class="pathway-arrow" aria-hidden="true"></div>
+        <!-- "Where this leads": programs grouped by area, with their required courses -->
+        <aside class="goal-panel" id="goal-panel" aria-label="University programs"></aside>
+      </div>
     </div>
 
-    <p class="sample-note">University requirements shown are a sample, not official.</p>
+    <p class="sample-note">Program requirements come from each school&rsquo;s published admission page (checked Nov 28, 2026). Always confirm with the school and your guidance counsellor.</p>
   </section>
 
   <script src="../static/app.js"></script>

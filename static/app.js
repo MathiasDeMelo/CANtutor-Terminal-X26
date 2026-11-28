@@ -36,10 +36,6 @@ async function loadCourses() {
     searchInput.disabled = false;
     searchInput.placeholder = "e.g. ICS3U or Computer Science";
     courseStatus.hidden = true;
-
-    const programResponse = await fetch("/api/programs");
-    if (!programResponse.ok) throw new Error("Server answered " + programResponse.status);
-    PROGRAMS = (await programResponse.json()).programs;
   } catch (err) {
     console.error("Could not load courses:", err);
     searchInput.placeholder = "Courses unavailable";
@@ -326,9 +322,6 @@ planForm.addEventListener("submit", async event => {
 // Click a course to "skip" it: Flask works out what that blocks, and any
 // program that needed a blocked course turns red.
 
-// University programs and the Grade 12 courses they require.
-// Loaded from Flask (GET /api/programs) – the VoiceOS plugin uses the same list.
-let PROGRAMS = [];
 
 const roadmapSection = document.getElementById("roadmap");
 const roadmapTitle = document.getElementById("roadmap-title");
@@ -343,12 +336,34 @@ let pathwayRequest = null;    // the student's answers the graph was built from
 let skipped = new Set();      // courses the student clicked to skip
 let edges = [];               // lines to draw: [{ from, to, className }]
 
-// Which programs to show: the ones matching the goal, or all of them if undecided/no match.
-function programsFor(goal) {
-  const text = (goal || "").toLowerCase();
-  const matches = PROGRAMS.filter(program =>
-    program.keywords.some(word => new RegExp("\\b" + word).test(text)));
-  return matches.length ? matches : PROGRAMS;
+// Real Ontario programs for the goal, with their published course requirements.
+// From Flask (GET /api/programs) – the VoiceOS plugin uses the same endpoint.
+// Each requirement is a group: { label: "Grade 12 university mathematics", options: [...], count: 1 }
+async function fetchPrograms(goal) {
+  const response = await fetch("/api/programs?interest=" + encodeURIComponent(goal || "all"));
+  if (!response.ok) throw new Error("Can't load university programs right now. Please try again.");
+  return (await response.json()).programs;
+}
+
+// Which course(s) of a requirement group to draw: ones already taken first,
+// then university-prep courses in the catalogue, then the order the school lists them.
+function chooseCodes(requirement, completed) {
+  const rank = code => completed.has(code) ? 0 : (COURSES[code] && isUniversityRoute(code)) ? 1 : 2;
+  return [...requirement.options].sort((a, b) => rank(a) - rank(b)).slice(0, requirement.count);
+}
+
+// The common areas university students go into; each program is filed under one.
+const SECTIONS = [
+  { name: "Engineering",        match: /engineer/ },
+  { name: "Computer Science",   match: /comput|software|programming/ },
+  { name: "Health Sciences",    match: /nurs|health|medic|biomed|kinesi|pharm/ },
+  { name: "Business",           match: /business|account|commerce|financ|management|econom/ },
+  { name: "Science",            match: /scien|biolog|chemi|physic|math/ },
+  { name: "Arts & Humanities",  match: /./ }
+];
+function sectionOf(program) {
+  const text = (program.name + " " + (program.fields || []).join(" ")).toLowerCase();
+  return SECTIONS.find(section => section.match.test(text)).name;
 }
 
 // Prefer university-prep alternatives when a course has several prerequisite options,
@@ -399,8 +414,15 @@ function buildChain(requiredCodes, rowsByCode, completed) {
 async function showPathway(request, { scroll = true } = {}) {
   pathwayRequest = request;
   const completed = new Set(request.completed);
-  const programs = programsFor(request.interests === "all" ? "" : request.interests);
-  const required = [...new Set(programs.flatMap(program => program.requires))];
+  const goal = request.interests === "all" ? "all" : request.interests;
+  const programs = await fetchPrograms(goal);
+  if (!programs.length) {
+    throw new Error(`No university programs match "${goal}" yet. Try a goal like engineering, computer science, nursing or business.`);
+  }
+  programs.forEach(program => {
+    program.chosen = [...new Set(program.requirements.flatMap(r => chooseCodes(r, completed)))];
+  });
+  const required = [...new Set(programs.flatMap(program => program.chosen))];
 
   const base = { grade: request.grade, completed: request.completed, interests: "all" };
   const first = await requestPlan(base);
@@ -471,7 +493,7 @@ function laneRank(name) {
   return i === -1 ? LANES.length : i;
 }
 
-function makeNode(code, label, state, clickable, color) {
+function makeNode(code, label, state, clickable, color, isRequired) {
   const node = document.createElement(clickable ? "button" : "div");
   if (clickable) {
     node.type = "button";
@@ -496,6 +518,12 @@ function makeNode(code, label, state, clickable, color) {
   nameEl.className = "node-name";
   nameEl.textContent = label;
   node.append(top, nameEl);
+  if (isRequired) {
+    const badge = document.createElement("span");
+    badge.className = "node-required";
+    badge.textContent = "🎓 Required for university";
+    node.append(badge);
+  }
   return node;
 }
 
@@ -512,23 +540,25 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
   const codes = [...chain].filter(code => courseGrade(code, rowsByCode) !== null);
   const states = {};
   codes.forEach(code => { states[code] = courseState(code, rowsByCode, completed, request.grade); });
+  const requiredCodes = new Set(programs.flatMap(program => program.chosen));
 
-  // Programs: blocked if any required course is lost
+  // Programs: blocked if a requirement group no longer has enough possible courses
+  const possible = code => completed.has(code) || (states[code] && !LOST.has(states[code]));
   const programResults = programs.map(program => ({
     ...program,
-    missing: program.requires.filter(code => !states[code] || LOST.has(states[code]))
+    missing: program.requirements.filter(r => r.options.filter(possible).length < r.count).map(r => r.label)
   }));
 
   // ----- Heading -----
-  const names = programs.map(program => program.name);
+  const sections = [...new Set(programResults.map(sectionOf))];
   const years = 13 - request.grade;
-  roadmapTitle.textContent = names.length === 1 ? `Your path to ${names[0]}` : "Your paths to university";
+  roadmapTitle.textContent = sections.length === 1 ? `Your path to ${sections[0]}` : "Your paths to university";
   roadmapSummary.textContent =
     `Grade ${request.grade} → Grade 12 → University · ${years} school year${years === 1 ? "" : "s"} to go`;
   renderImpact(plan, states, programResults);
 
   // ----- Columns: one per grade, plus an extra step when a course needs another from the same grade -----
-  const step = {};   // code -> 0 (first in its grade), 1 (after a same-grade course), ...
+  const step = {};
   const stepOf = code => {
     if (step[code] !== undefined) return step[code];
     step[code] = 0;
@@ -541,32 +571,32 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
   const grades = [...new Set(codes.map(code => courseGrade(code, rowsByCode)))].sort((a, b) => a - b);
   const firstColumn = {};
   const headers = [];
-  let column = 2;                                   // column 1 holds the lane labels
+  let column = 2;                                   // column 1 holds the subject names
   grades.forEach(grade => {
     firstColumn[grade] = column;
     const width = Math.max(...codes.filter(c => courseGrade(c, rowsByCode) === grade).map(c => step[c])) + 1;
     for (let k = 0; k < width; k++) {
-      const label = k > 0 ? `Grade ${grade} · then` : grade < request.grade ? `Grade ${grade} · before now` : `Grade ${grade}`;
+      const label = k > 0 ? `Grade ${grade} · then` : grade < request.grade ? `Grade ${grade} · done` : `Grade ${grade}`;
       headers.push({ label, column: column + k });
     }
     column += width;
   });
-  const programColumn = column;
+  const lastColumn = column - 1;
   const columnOf = code => firstColumn[courseGrade(code, rowsByCode)] + step[code];
 
-  // ----- Rows: one lane per subject; a lane gets extra rows if two of its courses share a column -----
+  // ----- Rows: one band per subject; a band gets extra rows if two of its courses share a column -----
   const laneNames = [...new Set(codes.map(laneOf))].sort((a, b) => laneRank(a) - laneRank(b));
   const unlocksSameLane = code => codes.some(c => (picks[c] || []).includes(code) && laneOf(c) === laneOf(code));
   const rowOf = {};
   const laneRows = [];
-  let row = 2;                                      // row 1 holds the column headers
+  let row = 2;                                      // row 1 holds the grade headers
   laneNames.forEach(lane => {
-    const inLane = codes.filter(code => laneOf(code) === lane);
     const byColumn = {};
-    inLane.forEach(code => { (byColumn[columnOf(code)] = byColumn[columnOf(code)] || []).push(code); });
+    codes.filter(code => laneOf(code) === lane).forEach(code => {
+      (byColumn[columnOf(code)] = byColumn[columnOf(code)] || []).push(code);
+    });
     let height = 1;
     Object.values(byColumn).forEach(list => {
-      // the course that continues the lane goes on the lane's main row, so its line stays straight
       list.sort((a, b) => unlocksSameLane(b) - unlocksSameLane(a) || a.localeCompare(b));
       list.forEach((code, i) => { rowOf[code] = row + i; });
       height = Math.max(height, list.length);
@@ -574,14 +604,10 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
     laneRows.push({ lane, row, height });
     row += height;
   });
-  const lastRow = row - 1;
 
-  // ----- Build the grid -----
+  // ----- Build the grid: headers, subject bands, lines layer, then courses on top -----
   roadmapTree.replaceChildren();
-  roadmapTree.style.gridTemplateColumns = `110px repeat(${programColumn - 2}, 170px) 200px`;
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.classList.add("tree-lines");
-  roadmapTree.append(svg);
+  roadmapTree.style.gridTemplateColumns = `120px repeat(${lastColumn - 1}, 180px)`;
 
   headers.forEach(({ label, column }) => {
     const h = document.createElement("h3");
@@ -589,10 +615,19 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
     h.textContent = label;
     roadmapTree.append(place(h, 1, column));
   });
-  const uniHeader = document.createElement("h3");
-  uniHeader.className = "tree-header";
-  uniHeader.textContent = "University";
-  roadmapTree.append(place(uniHeader, 1, programColumn));
+
+  laneRows.forEach(({ lane, row, height }) => {
+    const band = document.createElement("div");
+    band.className = "lane-band";
+    band.style.setProperty("--lane-color", laneColor(lane));
+    band.style.gridRow = `${row} / span ${height}`;
+    band.style.gridColumn = `1 / ${lastColumn + 1}`;
+    roadmapTree.append(band);
+  });
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.classList.add("tree-lines");
+  roadmapTree.append(svg);
 
   laneRows.forEach(({ lane, row, height }) => {
     const label = document.createElement("div");
@@ -605,25 +640,11 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
   codes.forEach(code => {
     const name = rowsByCode[code] ? rowsByCode[code].name : (COURSES[code] ? COURSES[code].name : "");
     const clickable = !completed.has(code) && courseGrade(code, rowsByCode) >= request.grade;
-    roadmapTree.append(place(makeNode(code, name, states[code], clickable, laneColor(laneOf(code))), rowOf[code], columnOf(code)));
+    const node = makeNode(code, name, states[code], clickable, laneColor(laneOf(code)), requiredCodes.has(code));
+    roadmapTree.append(place(node, rowOf[code], columnOf(code)));
   });
 
-  const programStack = document.createElement("div");
-  programStack.className = "program-stack";
-  programResults.forEach(program => {
-    const node = document.createElement("div");
-    node.className = "node program " + (program.missing.length ? "program-blocked" : "program-open");
-    node.dataset.code = "program:" + program.name;
-    const title = document.createElement("span");
-    title.className = "program-name";
-    title.textContent = program.name;
-    const status = document.createElement("span");
-    status.className = "program-status";
-    status.textContent = program.missing.length ? "Blocked · needs " + program.missing.join(", ") : "Open";
-    node.append(title, status);
-    programStack.append(node);
-  });
-  roadmapTree.append(place(programStack, 2, programColumn, Math.max(1, lastRow - 1)));
+  renderGoalPanel(programResults, states, completed);
 
   // ----- Legend: the subjects on screen -----
   roadmapLegend.replaceChildren(...laneNames.map(lane => {
@@ -633,7 +654,7 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
     return li;
   }));
 
-  // ----- Lines: coloured by subject, red and dashed when blocked -----
+  // ----- Lines: only prerequisite -> course, coloured by subject, red dashed when blocked -----
   edges = [];
   codes.forEach(code => {
     (picks[code] || []).forEach(from => {
@@ -642,18 +663,75 @@ function renderPathway({ request, plan, chain, picks, programs, completed, scrol
       edges.push({ from, to: code, color: laneColor(laneOf(from)), className: "edge" + (lost ? " lost" : "") });
     });
   });
-  programResults.forEach(program => {
-    program.requires.forEach(code => {
-      if (!states[code]) return;
-      const lost = LOST.has(states[code]);
-      edges.push({ from: code, to: "program:" + program.name, color: laneColor(laneOf(code)), className: "edge to-program" + (lost ? " lost" : "") });
-    });
-  });
 
   resetSkipsButton.hidden = skipped.size === 0;
   roadmapSection.hidden = false;
   requestAnimationFrame(drawLines);   // wait a frame so the boxes have their final positions
   if (scroll) roadmapSection.scrollIntoView({ behavior: "smooth" });
+}
+
+// "Where this leads": programs grouped by area. Each requirement is a chip in its
+// subject's colour, with ✓ (taken or on track) or ✗ (blocked by a skip or a missing course).
+function renderGoalPanel(programResults, states, completed) {
+  const goalPanel = document.getElementById("goal-panel");
+  goalPanel.replaceChildren();
+  const heading = document.createElement("h3");
+  heading.className = "tree-header";
+  heading.textContent = "Where this leads";
+  goalPanel.append(heading);
+
+  const bySection = {};
+  programResults.forEach(program => { (bySection[sectionOf(program)] = bySection[sectionOf(program)] || []).push(program); });
+
+  SECTIONS.map(section => section.name).filter(name => bySection[name]).forEach(name => {
+    const group = document.createElement("section");
+    group.className = "goal-section";
+    const title = document.createElement("h4");
+    title.textContent = name;
+    group.append(title);
+
+    bySection[name].forEach(program => {
+      const card = document.createElement("article");
+      card.className = "program-card " + (program.missing.length ? "program-blocked" : "program-open");
+
+      const top = document.createElement("div");
+      top.className = "program-top";
+      const programName = document.createElement("span");
+      programName.className = "program-name";
+      programName.textContent = program.name;
+      const status = document.createElement("span");
+      status.className = "program-status";
+      status.textContent = program.missing.length ? "Blocked" : "Open";
+      top.append(programName, status);
+
+      const school = document.createElement("span");
+      school.className = "program-school";
+      school.textContent = program.institution;
+
+      const chips = document.createElement("ul");
+      chips.className = "req-chips";
+      program.requirements.forEach(requirement => {
+        const ok = !program.missing.includes(requirement.label);
+        const shown = chooseCodes(requirement, completed);
+        const chip = document.createElement("li");
+        chip.className = "req-chip" + (ok ? "" : " missing");
+        chip.title = requirement.label + (requirement.options.length > 1 ? " – any of " + requirement.options.join(", ") : "");
+        chip.style.setProperty("--lane-color", laneColor(laneOf(shown[0])));
+        chip.textContent = (ok ? "✓ " : "✗ ") + shown.join(" + ") + (requirement.options.length > shown.length ? " or…" : "");
+        chips.append(chip);
+      });
+
+      card.append(top, school, chips);
+      if (program.missing.length) {
+        const needs = document.createElement("p");
+        needs.className = "program-needs";
+        needs.textContent = "Needs " + program.missing.join(", ");
+        card.append(needs);
+      }
+      group.append(card);
+    });
+    goalPanel.append(group);
+  });
 }
 
 // Smooth curve from the right edge of one box to the left edge of the next.
@@ -838,7 +916,11 @@ async function pollLatest() {
 
     heardRequest = latest.request;
     showHeard(heardRequest);
-    if (roadmapFromVoice) {
+    if (heardRequest.done && !roadmapFromVoice) {
+      voiceStatus.textContent = "You're done! Building your roadmap…";
+      await drawVoiceRoadmap(heardRequest);   // student said "I'm done" / "build my roadmap"
+      voiceStatus.textContent = "Keep talking – changes show up on your roadmap.";
+    } else if (roadmapFromVoice) {
       await drawVoiceRoadmap(heardRequest);   // follow-up in the same conversation
     } else {
       voiceStatus.textContent = "Got it! Keep talking, or build your roadmap when you're ready.";

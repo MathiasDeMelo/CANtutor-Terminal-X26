@@ -1,9 +1,0 @@
-{
-  "note": "SAMPLE university admission requirements for the demo, not official. Replace with sourced requirements.",
-  "programs": [
-    { "name": "Engineering",      "keywords": ["engineer"],                                            "requires": ["ENG4U", "MHF4U", "MCV4U", "SCH4U", "SPH4U"] },
-    { "name": "Computer Science", "keywords": ["computer", "software", "coding", "programming", "cs"], "requires": ["ENG4U", "MHF4U", "MCV4U"] },
-    { "name": "Health Sciences",  "keywords": ["health", "medic", "nurs", "doctor", "bio"],            "requires": ["ENG4U", "SBI4U", "SCH4U", "MHF4U"] },
-    { "name": "Business",         "keywords": ["business", "commerce", "account", "finance", "econ"],  "requires": ["ENG4U", "MHF4U", "MDM4U"] }
-  ]
-}

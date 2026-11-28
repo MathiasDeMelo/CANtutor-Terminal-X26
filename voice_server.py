@@ -20,6 +20,7 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -87,11 +88,6 @@ def load_reference_data():
             return error
         CACHE["courses"] = data["courses"]
         CACHE["by_code"] = {course["code"]: course for course in data["courses"]}
-    if "programs" not in CACHE:
-        data, error = call_flask("GET", "/api/programs")
-        if error:
-            return error
-        CACHE["programs"] = data["programs"]
     return None
 
 
@@ -140,13 +136,24 @@ def resolve_course(query):
 # ---------- Building the pathway (same rules as static/app.js) ----------
 
 def programs_for(goal):
-    """Programs whose keywords match the goal; all programs if undecided or no match."""
-    text = (goal or "").casefold()
-    matches = [
-        program for program in CACHE["programs"]
-        if any(re.search(r"\b" + re.escape(word), text) for word in program["keywords"])
-    ]
-    return matches or CACHE["programs"]
+    """Real Ontario programs for the goal, with published course requirements (GET /api/programs).
+    Returns (programs, error_sentence)."""
+    goal = goal or "all"
+    if goal not in CACHE.setdefault("programs", {}):
+        data, error = call_flask("GET", "/api/programs?interest=" + urllib.parse.quote(goal))
+        if error:
+            return None, error
+        CACHE["programs"][goal] = data["programs"]
+    return CACHE["programs"][goal], None
+
+
+def choose_codes(requirement, completed):
+    """Course(s) to plan for a requirement group: taken first, then university-prep, then listed order."""
+    def rank(code):
+        if code in completed:
+            return 0
+        return 1 if code in CACHE["by_code"] and is_university_route(code) else 2
+    return sorted(requirement["options"], key=rank)[: requirement.get("count", 1)]
 
 
 def is_university_route(code):
@@ -208,8 +215,13 @@ LOST = {"blocked", "missing", "skipped"}
 def build_pathway():
     """Ask Flask about the student's path. Returns (result, error_sentence)."""
     grade, completed = STUDENT["grade"], STUDENT["completed"]
-    programs = programs_for(STUDENT["goal"])
-    required = {code for program in programs for code in program["requires"]}
+    programs, error = programs_for(STUDENT["goal"])
+    if error:
+        return None, error
+    if not programs:
+        return None, (f"I couldn't find university programs for {STUDENT['goal']} yet. "
+                      "Try a goal like engineering, computer science, nursing or business.")
+    required = {code for program in programs for r in program["requirements"] for code in choose_codes(r, set(completed))}
     base = {"grade": grade, "completed": completed, "interests": "all"}
 
     first, error = call_flask("POST", "/api/plan", base)
@@ -234,8 +246,11 @@ def build_pathway():
 
     rows = {row["code"]: row for row in plan["roadmap"]}
     states = {code: course_state(code, rows, set(completed), grade, set(STUDENT["skipped"])) for code in chain}
+    def possible(code):
+        return code in completed or states.get(code, "missing") not in LOST
     results = [
-        {**program, "missing": [c for c in program["requires"] if states.get(c, "missing") in LOST]}
+        {**program, "missing": [r["label"] for r in program["requirements"]
+                                if sum(possible(c) for c in r["options"]) < r.get("count", 1)]}
         for program in programs
     ]
     return {"rows": rows, "states": states, "programs": results, "impact": plan.get("impact", [])}, None
@@ -257,14 +272,14 @@ def join_words(items, word="and"):
 
 
 def program_sentence(results):
-    open_programs = [p["name"] for p in results if not p["missing"]]
+    open_programs = [f"{p['name']} at {p['institution']}" for p in results if not p["missing"]]
     blocked = [p for p in results if p["missing"]]
     parts = []
     if open_programs:
         parts.append(f"{join_words(open_programs)} {'is' if len(open_programs) == 1 else 'are'} open")
     for program in blocked:
-        missing = join_words(name_of(code) for code in program["missing"])
-        parts.append(f"{program['name']} is blocked because you'd be missing {missing}")
+        parts.append(f"{program['name']} at {program['institution']} is blocked because you'd be missing "
+                     f"{join_words(program['missing'])}")
     return "Right now " + join_words(parts) + "."
 
 
@@ -272,18 +287,19 @@ def speak_path(result):
     rows, states = result["rows"], result["states"]
     sentences = []
     if len(result["programs"]) == 1:
-        sentences.append(f"Here's your path to {result['programs'][0]['name']}.")
-        todo = [code for code, state in states.items() if state in ("ok", "unknown")]
-        for grade in sorted({course_grade(code, rows) for code in todo}):
-            names = sorted(name_of(code, rows) for code in todo if course_grade(code, rows) == grade)
-            sentences.append(f"In Grade {grade}: {join_words(names)}.")
+        program = result["programs"][0]
+        sentences.append(f"Here's your path to {program['name']} at {program['institution']}.")
     else:
-        sentences.append(f"I've mapped {join_words(p['name'] for p in result['programs'])}.")
+        sentences.append(f"I found {len(result['programs'])} matching programs. Here are the courses that lead there.")
+    todo = [code for code, state in states.items() if state in ("ok", "unknown")]
+    for grade in sorted({course_grade(code, rows) for code in todo}):
+        names = sorted({name_of(code, rows) for code in todo if course_grade(code, rows) == grade})
+        sentences.append(f"In Grade {grade}: {join_words(names)}.")
     missing = sorted(code for code, state in states.items() if state == "missing")
     if missing:
         sentences.append(f"You haven't taken {join_words(name_of(c, rows) for c in missing)} yet, which blocks some later courses.")
     sentences.append(program_sentence(result["programs"]))
-    sentences.append("Your roadmap is on the screen.")
+    sentences.append("Tell me when you're done, and I'll build your roadmap on the screen.")
     return " ".join(sentences)
 
 
@@ -376,6 +392,18 @@ def mark_course_completed(course: str) -> str:
     if error:
         return error
     return f"Got it, I've added {target['name']}. " + program_sentence(result["programs"])
+
+
+@tool
+def build_roadmap() -> str:
+    """Build the student's roadmap on the web page. Use when the student says they're done,
+    finished, ready, or asks to build or show their roadmap."""
+    if not STUDENT:
+        return "First tell me your grade, the courses you've taken, and what you want to study."
+    data, error = call_flask("POST", "/api/voice/done", {})
+    if error:
+        return error
+    return "Done! Your roadmap is on the screen now. You can click any course to see what skipping it would change."
 
 
 @tool

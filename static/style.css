@@ -398,34 +398,43 @@ legend.field-label { margin-bottom: 16px; }
 .link-btn { background: none; border: none; color: var(--muted); font: inherit; font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
 .link-btn:hover { color: var(--text); }
 
-/* ----- The graph: a grid of subject lanes (rows) × grades (columns) ----- */
+/* ----- The graph: subject bands (rows) × grades (columns), then "Where this leads" ----- */
 .tree-scroll { overflow-x: auto; padding: 8px 0 16px; }
+.pathway { display: flex; align-items: flex-start; gap: 28px; width: max-content; }
+
 .tree {
   position: relative;          /* the line layer is positioned inside this box */
   display: grid;               /* columns are set by app.js */
-  column-gap: 64px;            /* room for the lines between columns */
-  row-gap: 10px;
+  column-gap: 56px;            /* room for the lines between columns */
+  row-gap: 8px;
   align-items: center;
-  width: max-content;
 }
-.tree-lines { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
-.tree > :not(svg) { position: relative; z-index: 1; }
+.tree > * { position: relative; z-index: 1; }
+.tree > .lane-band { z-index: 0; }
+.tree > .tree-lines { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; overflow: visible; }
 
-.tree-header { margin: 0 0 4px; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.lane-label {
+.tree-header { margin: 0 0 6px; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* One tinted band per subject, so each row reads as one track */
+.lane-band {
   align-self: stretch;
-  display: flex;
-  align-items: center;
-  padding-left: 12px;
-  border-left: 3px solid var(--lane-color);
+  margin: 0 -14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lane-color) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lane-color) 18%, transparent);
+}
+.lane-label {
+  align-self: center;
   color: var(--lane-color);
   font-size: 0.85rem;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .node {
   display: block;
   width: 100%;
+  margin: 6px 0;
   padding: 10px 12px;
   background: #0e1016;          /* solid, so lines behind don't show through */
   border: 1px solid var(--border);
@@ -434,16 +443,18 @@ legend.field-label { margin-bottom: 16px; }
   color: var(--text);
   font: inherit;
   text-align: left;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 button.node { cursor: pointer; transition: border-color 0.2s, transform 0.2s; }
 button.node:hover { border-color: var(--lane-color); transform: translateY(-1px); }
 .node-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.node-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9rem; letter-spacing: 0.03em; color: var(--lane-color); }
+.node-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.92rem; font-weight: 600; letter-spacing: 0.03em; color: var(--lane-color); }
 .node-state { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
-.node-name { display: block; margin-top: 2px; font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node-name { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--text); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node-required { display: block; margin-top: 6px; font-size: 0.68rem; color: var(--accent-2); }
 
 /* State is shown by the label and the box style; colour belongs to the subject */
-.node.state-done { background: color-mix(in srgb, var(--lane-color) 12%, #0e1016); }
+.node.state-done { background: color-mix(in srgb, var(--lane-color) 14%, #0e1016); }
 .node.state-done .node-state { color: var(--text); }
 .node.state-skipped { opacity: 0.45; }
 .node.state-skipped .node-code { text-decoration: line-through; }
@@ -452,25 +463,54 @@ button.node:hover { border-color: var(--lane-color); transform: translateY(-1px)
 .node.state-blocked .node-state,
 .node.state-missing .node-state { color: var(--red); }
 
-/* University programs: the goal. Gradient border when open, red when blocked. */
-.program-stack { display: flex; flex-direction: column; justify-content: center; gap: 12px; align-self: center; }
-.node.program { padding: 16px 14px; }
-.program-name { display: block; font-size: 1rem; font-weight: 600; }
-.program-status { display: block; margin-top: 4px; font-size: 0.78rem; }
+/* Lines: colour comes from the subject (set in app.js); red dashed when blocked */
+.edge { fill: none; stroke-width: 2; stroke-opacity: 0.8; }
+.edge.lost { stroke: var(--red); stroke-opacity: 0.85; stroke-dasharray: 5 5; }
+
+/* Arrow from the courses to where they lead */
+.pathway-arrow {
+  align-self: stretch;
+  width: 2px;
+  margin-top: 28px;
+  background: linear-gradient(var(--accent-1), var(--accent-2), var(--accent-3));
+  border-radius: 2px;
+  opacity: 0.6;
+}
+
+/* ----- Where this leads: programs grouped by area ----- */
+.goal-panel { width: 300px; display: flex; flex-direction: column; gap: 18px; }
+.goal-section h4 { margin: 0 0 10px; font-size: 0.95rem; font-weight: 600; }
+.program-card {
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #0e1016;
+  border: 1px solid var(--border);
+}
 .program-open {
   border: 1px solid transparent;
   background:
     linear-gradient(#0e1016, #0e1016) padding-box,
     linear-gradient(120deg, var(--accent-1), var(--accent-2), var(--accent-3)) border-box;
 }
-.program-open .program-status { color: var(--green); }
 .program-blocked { border: 1px dashed var(--red); }
+.program-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.program-name { font-size: 0.98rem; font-weight: 600; }
+.program-status { font-size: 0.75rem; font-weight: 600; color: var(--green); white-space: nowrap; }
 .program-blocked .program-status { color: var(--red); }
-
-/* Lines: colour comes from the subject (set in app.js); red dashed when blocked */
-.edge { fill: none; stroke-width: 1.75; stroke-opacity: 0.75; }
-.edge.to-program { stroke-opacity: 0.4; }
-.edge.lost { stroke: var(--red); stroke-opacity: 0.8; stroke-dasharray: 5 5; }
+.program-school { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--muted); }
+.req-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.req-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--lane-color) 55%, transparent);
+  background: color-mix(in srgb, var(--lane-color) 12%, transparent);
+  color: var(--text);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.75rem;
+}
+.req-chip.missing { border: 1px dashed var(--red); background: rgba(248, 113, 113, 0.08); color: var(--red); }
+.program-needs { margin: 10px 0 0; font-size: 0.78rem; color: var(--red); }
 
 .sample-note { margin: 24px 0 0; font-size: 0.78rem; color: var(--muted); opacity: 0.7; }
 

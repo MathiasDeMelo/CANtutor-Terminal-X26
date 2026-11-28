@@ -12,20 +12,23 @@ def main():
     assert "MCR3U" in found, found
 
     plan = voice.plan_courses(10, ["MTH1W", "SNC1W", "ENL1W"], "engineering")
-    assert "Engineering is open" in plan, plan
+    assert "is open" in plan, plan
 
     skip = voice.what_if("skip", "functions")
-    assert "Engineering is blocked" in skip, skip
+    assert "is blocked" in skip, skip
     assert voice.STUDENT["skipped"] == ["MCR3U"], voice.STUDENT
 
     back = voice.what_if("add", "functions")
-    assert "Engineering is open" in back, back
+    assert "is open" in back, back
+
+    built = voice.build_roadmap()
+    assert "on the screen" in built, built
     assert voice.STUDENT["skipped"] == [], voice.STUDENT
 
     done = voice.mark_course_completed("MPM2D")
     assert "MPM2D" in voice.STUDENT["completed"], voice.STUDENT
 
-    for message in (found, plan, skip, back, done):
+    for message in (found, plan, skip, back, built, done):
         print(message, "\n")
     print("All voice tools work.")
 

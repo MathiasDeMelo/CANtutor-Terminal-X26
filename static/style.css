@@ -1,0 +1,313 @@
+/* ============================================================
+   style.css – minimal, dark, futuristic
+   All colours live in these variables. Change one here = changes everywhere.
+   ============================================================ */
+:root {
+  --bg: #07080c;                       /* near-black background */
+  --surface: rgba(255, 255, 255, 0.03);/* glassy panels */
+  --border: rgba(255, 255, 255, 0.08); /* thin lines */
+  --text: #e8eaf0;
+  --muted: #8a8fa3;
+  --accent-1: #5eead4;                 /* teal */
+  --accent-2: #a78bfa;                 /* violet */
+  --accent-3: #f472b6;                 /* pink */
+  --green: #4ade80;
+  --red: #f87171;
+  --amber: #fbbf24;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }    /* smooth scroll when you click "Start planning" */
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================
+   HOMEPAGE (hero)
+   ============================================================ */
+.hero {
+  position: relative;
+  height: 100vh;                       /* fill the whole screen */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;                    /* hide orbs that drift off-screen */
+}
+
+/* Glowing blurred circles that slowly float – the "abstract" part */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  animation: float 18s ease-in-out infinite alternate;
+}
+.orb-1 {
+  width: 480px; height: 480px;
+  background: var(--accent-1);
+  top: -120px; left: -100px;
+}
+.orb-2 {
+  width: 520px; height: 520px;
+  background: var(--accent-2);
+  bottom: -160px; right: -120px;
+  animation-delay: -9s;
+}
+@keyframes float {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(80px, 60px) scale(1.15); }
+}
+
+.hero-content { position: relative; z-index: 1; padding: 0 24px; }
+
+.eyebrow {
+  margin: 0 0 20px;
+  font-size: 0.78rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(3.5rem, 12vw, 9rem);  /* big, but shrinks on small screens */
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  /* gradient text: paint a gradient, then clip it to the letters */
+  background: linear-gradient(120deg, var(--accent-1), var(--accent-2), var(--accent-3));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.tagline {
+  margin: 24px 0 40px;
+  font-size: 1.15rem;
+  color: var(--muted);
+  font-weight: 300;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 28px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.95rem;
+  transition: border-color 0.3s, transform 0.3s;
+}
+.cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.cta span { transition: transform 0.3s; }
+.cta:hover { border-color: var(--accent-1); transform: translateY(-2px); }
+.cta:hover span { transform: translateX(4px); }
+
+.badge {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+
+/* Turn off animation for people who set "reduce motion" on their computer */
+@media (prefers-reduced-motion: reduce) {
+  .orb { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* ============================================================
+   SECOND PAGE: choose form or voice
+   ============================================================ */
+.choose {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, 280px);
+  gap: 24px;
+}
+@media (max-width: 640px) { .options { grid-template-columns: 1fr; } }
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 320px;
+  padding: 32px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.3s, transform 0.3s;
+}
+a.option { text-decoration: none; }   /* the form card is a link: no underline */
+.option:hover { border-color: var(--accent-1); transform: translateY(-4px); }
+.option h2 { margin: 28px 0 8px; font-size: 1.15rem; font-weight: 500; }
+.option p  { margin: 0; font-size: 0.88rem; color: var(--muted); line-height: 1.5; }
+
+.form-icon { width: 96px; height: 96px; color: var(--accent-1); }
+
+/* Siri-style orb: 3 coloured blobs that spin and change shape,
+   blended together so their colours mix where they overlap. */
+.voice-orb {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  animation: orb-pulse 3s ease-in-out infinite;
+}
+.voice-orb span {
+  position: absolute;
+  inset: 0;
+  border-radius: 42% 58% 60% 40% / 45% 45% 55% 55%;  /* uneven = blob shape */
+  mix-blend-mode: screen;                            /* colours add up like light */
+  filter: blur(6px);
+  opacity: 0.85;
+}
+.voice-orb span:nth-child(1) { background: var(--accent-1); animation: orb-spin 6s linear infinite; }
+.voice-orb span:nth-child(2) { background: var(--accent-2); animation: orb-spin 8s linear infinite reverse; }
+.voice-orb span:nth-child(3) { background: var(--accent-3); animation: orb-spin 10s linear infinite; }
+
+@keyframes orb-spin {
+  0%   { transform: rotate(0deg) scale(1); }
+  50%  { transform: rotate(180deg) scale(0.88); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes orb-pulse {
+  0%, 100% { transform: scale(1);    }
+  50%      { transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-orb, .voice-orb span { animation: none; }
+}
+
+/* ============================================================
+   FORM PAGE: course search
+   ============================================================ */
+.form-page {
+  min-height: 100vh;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 120px 24px 48px;
+}
+.form-title { margin: 0 0 8px; font-size: 2rem; font-weight: 500; letter-spacing: -0.02em; }
+.form-hint  { margin: 0 0 28px; color: var(--muted); }
+
+/* Wrapper so the dropdown can sit right under the input */
+.search { position: relative; }
+
+#course-search {
+  width: 100%;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+#course-search::placeholder { color: var(--muted); opacity: 0.6; }
+#course-search:focus { outline: none; border-color: var(--accent-1); }
+#course-search:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Shown only if the course list can't be loaded */
+.form-status { margin: 12px 0 0; color: var(--red); font-size: 0.9rem; }
+
+/* Dropdown of suggestions */
+.suggestions {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #0e1016;            /* solid, so text behind it doesn't show through */
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.suggestion {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;   /* code | name | grade */
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.suggestion.active,
+.suggestion:hover { background: rgba(255, 255, 255, 0.05); }
+
+/* Course codes in monospace: small "technical" detail, also makes codes line up */
+.suggestion-code,
+.chip-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.03em; }
+.suggestion-code { color: var(--accent-1); }
+.suggestion-name { color: var(--text); font-size: 0.95rem; }
+.suggestion-grade { color: var(--muted); font-size: 0.8rem; }
+.suggestion-empty { padding: 12px 14px; color: var(--muted); font-size: 0.9rem; }
+
+/* The letters you typed, highlighted inside each suggestion */
+.suggestions mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Picked courses */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 7px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.chip-code { color: var(--text); }
+.chip-remove {
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.chip-remove:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }

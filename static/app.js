@@ -348,7 +348,10 @@ async function fetchPrograms(goal) {
 // Which course(s) of a requirement group to draw: ones already taken first,
 // then university-prep courses in the catalogue, then the order the school lists them.
 function chooseCodes(requirement, completed) {
-  const rank = code => completed.has(code) ? 0 : (COURSES[code] && isUniversityRoute(code)) ? 1 : 2;
+  const EVERYDAY = ["ENG", "ENL", "MHF", "MCV", "MDM", "MCR", "MPM", "MTH", "SPH", "SCH", "SBI", "SNC", "ICS"];
+  const rank = code => completed.has(code) ? 0
+    : (COURSES[code] && isUniversityRoute(code)) ? (EVERYDAY.includes(code.slice(0, 3)) ? 1 : 2)
+    : 3;   // everyday course (ENG4U) before specialised ones (EAE4U)
   return [...requirement.options].sort((a, b) => rank(a) - rank(b)).slice(0, requirement.count);
 }
 
@@ -706,7 +709,7 @@ function renderGoalPanel(programResults, states, completed) {
 
       const school = document.createElement("span");
       school.className = "program-school";
-      school.textContent = program.institution;
+      school.textContent = `University program · requirements most schools share`;
 
       const chips = document.createElement("ul");
       chips.className = "req-chips";

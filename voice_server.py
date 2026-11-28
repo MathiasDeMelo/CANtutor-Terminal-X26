@@ -180,7 +180,9 @@ def choose_codes(requirement, completed):
     def rank(code):
         if code in completed:
             return 0
-        return 1 if code in CACHE["by_code"] and is_university_route(code) else 2
+        if code in CACHE["by_code"] and is_university_route(code):
+            return 1 if code[:3] in COMMON_CODES else 2      # everyday course (ENG4U) before EAE4U
+        return 3
     return sorted(requirement["options"], key=rank)[: requirement.get("count", 1)]
 
 
@@ -300,13 +302,13 @@ def join_words(items, word="and"):
 
 
 def program_sentence(results):
-    open_programs = [f"{p['name']} at {p['institution']}" for p in results if not p["missing"]]
+    open_programs = [p["name"] for p in results if not p["missing"]]
     blocked = [p for p in results if p["missing"]]
     parts = []
     if open_programs:
         parts.append(f"{join_words(open_programs)} {'is' if len(open_programs) == 1 else 'are'} open")
     for program in blocked:
-        parts.append(f"{program['name']} at {program['institution']} is blocked because you'd be missing "
+        parts.append(f"{program['name']} is blocked because you'd be missing "
                      f"{join_words(program['missing'])}")
     return "Right now " + join_words(parts) + "."
 
@@ -316,7 +318,7 @@ def speak_path(result):
     sentences = []
     if len(result["programs"]) == 1:
         program = result["programs"][0]
-        sentences.append(f"Here's your path to {program['name']} at {program['institution']}.")
+        sentences.append(f"Here's your path to {program['name']}.")
     else:
         sentences.append(f"I found {len(result['programs'])} matching programs. Here are the courses that lead there.")
     todo = [code for code, state in states.items() if state in ("ok", "unknown")]
@@ -341,10 +343,21 @@ def speak_short(result):
     missing = [label(c) for c in sorted(states) if states[c] == "missing"]
     open_programs = [p for p in programs if not p["missing"]]
 
+    if len(programs) > 1:   # undecided: keep it to one short summary
+        return (f"I mapped {join_words(p['name'] for p in programs)}. "
+                f"{len(open_programs)} of {len(programs)} are open for you right now. Your roadmap is on the screen.")
     if len(programs) == 1:
-        target = f"{programs[0]['name']} at {programs[0]['institution']}"
-        first = (f"For {target}, you still need {join_words(needs)}." if needs
-                 else f"You already have every course {target} asks for.")
+        target = programs[0]["name"]
+        if len(needs) > 5:   # long path (Grade 10/11): summarise, name only the first year
+            first_grade = needs[0].split(" ")[1]
+            this_year = [n.split(" ", 2)[2] for n in needs if n.split(" ")[1] == first_grade]
+            years = 13 - STUDENT["grade"]
+            first = (f"For {target}, you have {len(needs)} courses over the next {years} years, "
+                     f"starting with Grade {first_grade} {join_words(this_year)}.")
+        elif needs:
+            first = f"For {target}, you still need {join_words(needs)}."
+        else:
+            first = f"You already have every course {target} asks for."
         if open_programs:
             second = "You're on track."
         elif missing:
@@ -352,8 +365,9 @@ def speak_short(result):
         else:
             second = f"Right now it's blocked: it also needs {join_words(programs[0]['missing'])}."
     else:
-        first = (f"I found {len(programs)} matching programs; you still need {join_words(needs)}." if needs
-                 else f"I found {len(programs)} matching programs and you have the courses they ask for.")
+        names = join_words(p["name"] for p in programs)
+        first = (f"For {names}, you still need {join_words(needs)}." if needs
+                 else f"You have the courses for {names}.")
         second = f"{len(open_programs)} of {len(programs)} are open right now"
         second += f", because you haven't taken {join_words(missing)}." if missing and len(open_programs) < len(programs) else "."
     return f"{first} {second} Your roadmap is on the screen."

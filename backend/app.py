@@ -21,7 +21,6 @@ app = Flask(__name__, static_folder=str(ROOT / "static"))
 # The most recent request that came from VoiceOS. The web page polls
 # GET /api/latest and shows / builds the roadmap when "id" changes.
 LATEST_VOICE = {"id": 0, "request": None}
-MAX_GOAL_PROGRAMS = 4   # keep the roadmap readable
 
 
 @app.get("/")
@@ -82,45 +81,68 @@ def courses():
     ]}
 
 
-def program_summary(program):
+# MVP: one general program per goal (e.g. "Engineering"), not specific schools.
+# Its requirements are the ones most matching programs in the sourced catalogue share.
+# Everyday senior courses (not specialised versions like EAE4U) that a general program can require
+EVERYDAY_COURSES = {"ENG", "MHF", "MCV", "MDM", "SPH", "SCH", "SBI", "ICS", "MCR", "SES", "BAF", "CHV"}
+GENERAL_AREAS = {
+    "all": ["engineering", "computer science", "nursing", "business"],
+}
+AREA_NAMES = {"computer science": "Computer Science", "nursing": "Nursing", "business": "Business",
+              "engineering": "Engineering"}
+
+
+def general_program(goal, programs):
+    """What most matching programs ask for, in two steps:
+    1. single courses: each course code scores 1 when a program requires it outright, or a share
+       when it is one of several options; codes scoring at least half the programs are required.
+    2. "pick one" groups (e.g. any Grade 12 university math) that at least half of programs list
+       and that step 1 doesn't already cover."""
+    n = len(programs)
+    score, groups = {}, {}
+    for program in programs:
+        for r in program["course_requirements"]:
+            for code in r["options"]:
+                score[code] = score.get(code, 0) + r.get("count", 1) / len(r["options"])
+            if len(r["options"]) > 1:
+                key = (tuple(sorted(r["options"])), r.get("count", 1))
+                groups.setdefault(key, [r["label"], 0])[1] += 1
+
+    singles = sorted((c for c, v in score.items() if v * 2 >= n and c[:3] in EVERYDAY_COURSES),
+                     key=lambda c: -score[c])
+    subjects = {c[0] for c in singles}   # first letter = subject (E English, M math, S science...)
+    requirements = [
+        {"label": COURSES.get(c, {}).get("name", c), "options": [c], "count": 1} for c in singles
+    ]
+    for (options, count), (label, hits) in sorted(groups.items(), key=lambda g: -g[1][1]):
+        if hits * 2 >= n and not set(options) & set(singles) and options[0][0] not in subjects:
+            subjects.add(options[0][0])
+            requirements.append({"label": label, "options": list(options), "count": count})
+    if not requirements:   # nothing shared by half: use the most common course
+        best = max(score, key=score.get)
+        requirements = [{"label": COURSES.get(best, {}).get("name", best), "options": [best], "count": 1}]
     return {
-        "id": program["id"],
-        "name": program["program"],
-        "institution": program["institution"],
-        "credential": program.get("credential"),
-        "fields": program.get("fields", []),
-        "source": program.get("source"),
-        "requirements": [
-            {"label": r["label"], "options": r["options"], "count": r.get("count", 1)}
-            for r in program["course_requirements"]
-        ],
+        "id": re.sub(r"[^a-z0-9]+", "-", goal),
+        "name": AREA_NAMES.get(goal, goal.title()),
+        "based_on": n,
+        "requirements": requirements,
     }
 
 
 @app.get("/api/programs")
 def programs():
-    """Programs for the roadmap goal, from the sourced postsecondary catalogue.
-    Matches all words of the goal first, then any word; at most a few, one per school."""
+    """General university programs for the roadmap goal, from the sourced postsecondary catalogue."""
     goal = (request.args.get("interest") or "all").strip().casefold() or "all"
-    catalogue = PROGRAM_CATALOGUE["programs"]
-    if goal == "all":   # undecided: one program from each of a few popular areas
-        found = [next((p for p in catalogue if matches_interest(p, area) and p["course_requirements"]), None)
-                 for area in ("engineering", "computer science", "nursing", "business")]
-        found = [p for p in found if p]
-    else:
-        found = [p for p in catalogue if matches_interest(p, goal)]
-    if not found and goal != "all":
-        words = [w for w in re.findall(r"[^\W_]+", goal) if len(w) > 2]
-        found = [p for p in catalogue if any(matches_interest(p, w) for w in words)]
-    picked, schools = [], set()
-    for program in found:
-        if program["institution"] in schools or not program["course_requirements"]:
-            continue
-        schools.add(program["institution"])
-        picked.append(program_summary(program))
-        if len(picked) == MAX_GOAL_PROGRAMS:
-            break
-    return {"programs": picked, "matched": len(found), "checked_on": PROGRAM_CATALOGUE.get("checked_on")}
+    catalogue = [p for p in PROGRAM_CATALOGUE["programs"] if p["course_requirements"]]
+    result = []
+    for area in GENERAL_AREAS.get(goal, [goal]):
+        found = [p for p in catalogue if matches_interest(p, area)]
+        if not found:   # try the goal's main words one at a time ("health sciences" -> "health")
+            words = [w for w in re.findall(r"[^\W_]+", area) if len(w) > 2]
+            found = [p for p in catalogue if any(matches_interest(p, w) for w in words)]
+        if found:
+            result.append(general_program(area, found))
+    return {"programs": result, "checked_on": PROGRAM_CATALOGUE.get("checked_on")}
 
 
 @app.get("/api/latest")

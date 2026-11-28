@@ -18,12 +18,15 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
 OURS = json.loads((REPO / "voiceos.integration.json").read_text(encoding="utf-8"))
-SKIP = ("CANtutor-Terminal-X26", "VoiceOS.app", ".backup-", "/Library/Caches/", "/.Trash/")
+SKIP = ("CANtutor-Terminal-X26", "VoiceOS.app", ".backup-", "/Library/Caches/", "/.Trash/", "node_modules")
+CREATE_APPS = Path.home() / "Library/Application Support/VoiceOS/custom-mcps"   # where VoiceOS Create saves apps
 
 
 def find_app_folder():
     """Newest voiceos.integration.json on this Mac that isn't ours or built into VoiceOS."""
-    candidates = []
+    candidates = [m for m in CREATE_APPS.glob("*/voiceos.integration.json") if not any(p in str(m) for p in SKIP)]
+    if candidates:
+        return max(candidates, key=lambda m: m.stat().st_mtime).parent
     for root in (Path.home(), Path("/private/var/folders")):
         try:
             for manifest in root.rglob("voiceos.integration.json"):
@@ -44,7 +47,9 @@ def main():
     theirs = json.loads((folder / "voiceos.integration.json").read_text(encoding="utf-8"))
     print(f"Found VoiceOS app: {theirs.get('name')} ({theirs.get('id')})\n  at {folder}")
 
-    backup = folder.with_name(folder.name + ".backup-" + time.strftime("%H%M%S"))
+    backups = REPO / ".voiceos-backups"
+    backups.mkdir(exist_ok=True)
+    backup = backups / (folder.name + ".backup-" + time.strftime("%H%M%S"))
     shutil.copytree(folder, backup)
     print(f"Backup saved: {backup}")
 
@@ -54,7 +59,8 @@ def main():
     for key in ("id", "publisher", "name", "icon"):
         if key in theirs:
             manifest[key] = theirs[key]
-    manifest["runtime"] = {"kind": "local-mcp", "command": "bun", "args": ["server.ts"]}
+    # Keep VoiceOS's own startup (e.g. run.sh, which runs server.ts with VoiceOS's bun).
+    manifest["runtime"] = theirs.get("runtime") or {"kind": "local-mcp", "command": "bun", "args": ["server.ts"]}
     (folder / "voiceos.integration.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     # server.ts: VoiceOS runs this with its own bun; it starts our Python voice server.

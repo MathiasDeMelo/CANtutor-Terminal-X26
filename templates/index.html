@@ -102,6 +102,22 @@
     </form>
   </section>
 
+  <!-- ROADMAP: hidden until a plan arrives from Flask. app.js builds
+       one column per grade and one card per course inside #roadmap-grid. -->
+  <section class="roadmap-page" id="roadmap" hidden>
+    <h2 class="form-title">Your roadmap</h2>
+    <p class="form-hint" id="roadmap-summary"></p>
+
+    <ul class="legend" aria-label="What the colours mean">
+      <li class="status-eligible">Ready to take</li>
+      <li class="status-conditional">Needs a course first</li>
+      <li class="status-blocked">Missing a prerequisite</li>
+      <li class="status-unknown">Check with guidance</li>
+    </ul>
+
+    <div class="roadmap" id="roadmap-grid"></div>
+  </section>
+
   <script src="../static/app.js"></script>
 </body>
 </html>

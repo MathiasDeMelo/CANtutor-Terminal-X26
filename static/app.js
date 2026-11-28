@@ -302,8 +302,7 @@ planForm.addEventListener("submit", async event => {
 
   try {
     currentPlan = await requestPlan(request);
-    console.log("Roadmap from Flask:", currentPlan);
-    showPlanStatus(`Roadmap ready: ${currentPlan.roadmap.length} courses found.`, "info");
+    renderRoadmap(currentPlan, request);
   } catch (err) {
     showPlanStatus(err.message, "error");
   } finally {
@@ -311,6 +310,117 @@ planForm.addEventListener("submit", async event => {
     planButton.textContent = "Build my roadmap";
   }
 });
+
+// ---------- 7e. Draw the roadmap ----------
+// Flask sends a flat list of courses: { grade, code, name, status, prerequisite_options, ... }
+// We group them by grade and draw one card per course.
+const roadmapSection = document.getElementById("roadmap");
+const roadmapGrid = document.getElementById("roadmap-grid");
+const roadmapSummary = document.getElementById("roadmap-summary");
+
+// Short status text for the card. Flask's own label wins when it sends one.
+const STATUS_TEXT = {
+  eligible: "Ready",
+  conditional: "Needs a course first",
+  available_if_planned: "OK if you plan ahead",
+  blocked: "Missing prerequisite",
+  unknown: "Check with guidance"
+};
+
+// prerequisite_options is a list of alternatives: [["MCR3U"], ["MCF3M"]]
+// -> "MCR3U or MCF3M". Codes inside one alternative are all required ("A and B").
+// Long lists are shortened so the card stays readable.
+function describeOptions(options) {
+  const alternatives = options.map(option => option.join(" and "));
+  if (alternatives.length > 3) {
+    return alternatives.slice(0, 2).join(", ") + ` or ${alternatives.length - 2} others`;
+  }
+  if (alternatives.length > 1) {
+    return alternatives.slice(0, -1).join(", ") + " or " + alternatives[alternatives.length - 1];
+  }
+  return alternatives[0];
+}
+
+function makeCourseCard(course) {
+  const card = document.createElement("article");
+  card.className = "course-card status-" + course.status;
+
+  const top = document.createElement("div");
+  top.className = "course-top";
+  const code = document.createElement("span");
+  code.className = "course-code";
+  code.textContent = course.code;
+  const pill = document.createElement("span");
+  pill.className = "status-pill";
+  pill.textContent = course.prerequisite_label || STATUS_TEXT[course.status] || course.status;
+  top.append(code, pill);
+
+  const name = document.createElement("div");
+  name.className = "course-name";
+  name.textContent = course.name;
+  card.append(top, name);
+
+  // "Needs ICS3U" – only when the student can't take it yet
+  const options = course.prerequisite_options;
+  if (course.status !== "eligible" && options && options.length) {
+    const req = document.createElement("p");
+    req.className = "course-req";
+    const codes = document.createElement("strong");
+    codes.textContent = describeOptions(options);
+    req.append("Needs ", codes);
+    card.append(req);
+  }
+
+  if (course.prerequisite_note) {
+    const note = document.createElement("p");
+    note.className = "course-note";
+    note.textContent = course.prerequisite_note;
+    card.append(note);
+  }
+  return card;
+}
+
+function renderRoadmap(plan, request) {
+  roadmapGrid.replaceChildren();
+  const courses = plan.roadmap || [];
+
+  const goal = request.interests === "all" ? "every subject" : `"${request.interests}"`;
+  roadmapSummary.textContent =
+    `Grade ${request.grade} onward · ${goal} · ${courses.length} course${courses.length === 1 ? "" : "s"}`;
+
+  if (courses.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "roadmap-empty";
+    empty.textContent = "No courses matched that goal. Try another subject, or tick \"Not sure yet\".";
+    roadmapGrid.append(empty);
+  }
+
+  // Group by grade: { 11: [...], 12: [...] }
+  const byGrade = {};
+  courses.forEach(course => {
+    (byGrade[course.grade] = byGrade[course.grade] || []).push(course);
+  });
+
+  Object.keys(byGrade).sort((a, b) => a - b).forEach(grade => {
+    const column = document.createElement("div");
+    column.className = "roadmap-col";
+
+    const heading = document.createElement("h3");
+    const gradeText = document.createElement("span");
+    gradeText.textContent = "Grade " + grade;
+    heading.append(gradeText, ` · ${byGrade[grade].length}`);
+
+    const cards = document.createElement("div");
+    cards.className = "roadmap-cards";
+    byGrade[grade].forEach(course => cards.append(makeCourseCard(course)));
+
+    column.append(heading, cards);
+    roadmapGrid.append(column);
+  });
+
+  roadmapSection.hidden = false;
+  roadmapSection.scrollIntoView({ behavior: "smooth" });
+}
 
 // ---------- 8. Start: fetch the courses as soon as the page loads ----------
 loadCourses();

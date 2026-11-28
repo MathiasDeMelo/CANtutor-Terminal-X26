@@ -12,14 +12,14 @@ def main():
     assert "MCR3U" in found, found
 
     plan = voice.plan_courses(10, ["MTH1W", "SNC1W", "ENL1W"], "engineering")
-    assert "is open" in plan, plan
+    assert "on track" in plan, plan
 
     skip = voice.what_if("skip", "functions")
-    assert "is blocked" in skip, skip
+    assert "blocked" in skip, skip
     assert voice.STUDENT["skipped"] == ["MCR3U"], voice.STUDENT
 
     back = voice.what_if("add", "functions")
-    assert "is open" in back, back
+    assert "still open" in back, back
 
     built = voice.build_roadmap()
     assert "on the screen" in built, built

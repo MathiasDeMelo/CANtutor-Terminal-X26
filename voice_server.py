@@ -108,8 +108,23 @@ def matching_courses(catalogue, query, grade=None):
     ]
 
 
-def resolve_course(query):
-    """'MCR3U', 'functions' or 'grade 11 functions' -> a catalogue course, or an error sentence."""
+# Everyday words students say -> words in the official course names
+SPOKEN_NAMES = {
+    "calculus": "calculus and vectors", "calc": "calculus and vectors",
+    "advanced functions": "advanced functions", "data management": "mathematics of data management",
+    "data": "mathematics of data management", "math": "mathematics", "maths": "mathematics",
+    "comp sci": "computer science", "cs": "computer science", "coding": "computer science",
+    "programming": "computer science", "bio": "biology", "chem": "chemistry",
+}
+STREAM_RANK = {"U": 0, "M": 1, "D": 2, "W": 2, "C": 3, "O": 4, "P": 5, "E": 6, "L": 7}
+# The everyday course in each subject (ENG4U, not a specialised English) wins ties
+COMMON_CODES = {"ENG", "ENL", "MHF", "MCV", "MDM", "MCR", "MPM", "MTH", "SPH", "SCH", "SBI", "SNC", "ICS", "ICD"}
+
+
+def resolve_course(query, student_grade=None):
+    """'MCR3U', 'functions', 'grade 12 physics' -> the most likely catalogue course. Never asks back:
+    prefers courses on the current path, then university prep (U, then M), then the highest
+    grade the student could have taken. Returns (course, error_sentence)."""
     query = query.strip()
     if query.upper() in CACHE["by_code"]:
         return CACHE["by_code"][query.upper()], None
@@ -117,20 +132,33 @@ def resolve_course(query):
         # A real-looking code that isn't in the catalogue (e.g. an older code like ENG1D):
         # pass it through, Flask still checks it against prerequisites.
         return {"code": query.upper(), "name": query.upper(), "grade": None}, None
-    grade_match = re.match(r"grade\s+(9|10|11|12)\s+", query, re.IGNORECASE)
-    grade = int(grade_match[1]) if grade_match else None
-    name = query[grade_match.end():] if grade_match else query
-    matches = matching_courses(CACHE["courses"], name, grade)
 
-    # Prefer courses on the student's current path ("skip functions" -> MCR3U, not MCF3M)
-    on_path = [course for course in matches if course["code"] in STUDENT.get("chain", ())]
-    matches = on_path or matches
+    text = re.sub(r"\b(grade|gr)\.?\s*(9|10|11|12)\b", "", query, flags=re.IGNORECASE)
+    grade_match = re.search(r"\b(?:grade|gr)\.?\s*(9|10|11|12)\b", query, re.IGNORECASE)
+    grade = int(grade_match[1]) if grade_match else None
+    name = re.sub(r"\s+", " ", text).strip(" ,.").casefold()
+    name = SPOKEN_NAMES.get(name, name)
+
+    matches = matching_courses(CACHE["courses"], name, grade)
     if not matches:
-        return None, f"I couldn't find a course matching {query}. Could you say the course code?"
-    if len(matches) > 1:
-        choices = "; ".join(course_label(course) for course in matches[:4])
-        return None, f"Which one did you mean? I found {choices}."
-    return matches[0], None
+        matches = matching_courses(CACHE["courses"], name.split(" ")[0], grade) if name else []
+    matches = [c for c in matches if c.get("grade")]          # real grade 9-12 courses only
+    if student_grade:
+        matches = [c for c in matches if c["grade"] <= student_grade] or matches
+    if not matches:
+        return None, f"I couldn't find a course called {query}."
+
+    on_path = STUDENT.get("chain", ())
+    def rank(course):
+        return (
+            course["code"] not in on_path,
+            course["name"].casefold() != name,                 # exact name first
+            course["code"][:3] not in COMMON_CODES,            # everyday course first
+            STREAM_RANK.get(course["code"][-1], 9),           # university prep first
+            -course["grade"],                                  # highest grade first
+            course["code"],
+        )
+    return sorted(matches, key=rank)[0], None
 
 
 # ---------- Building the pathway (same rules as static/app.js) ----------
@@ -303,31 +331,79 @@ def speak_path(result):
     return " ".join(sentences)
 
 
+def speak_short(result):
+    """Two short sentences for the demo: what's left, and what's blocking (if anything)."""
+    states, rows = result["states"], result["rows"]
+    programs = result["programs"]
+    def label(code):
+        return f"Grade {course_grade(code, rows)} {name_of(code, rows)}"
+    needs = [label(c) for c in sorted(states, key=lambda c: (course_grade(c, rows), c)) if states[c] not in ("done", "missing")]
+    missing = [label(c) for c in sorted(states) if states[c] == "missing"]
+    open_programs = [p for p in programs if not p["missing"]]
+
+    if len(programs) == 1:
+        target = f"{programs[0]['name']} at {programs[0]['institution']}"
+        first = (f"For {target}, you still need {join_words(needs)}." if needs
+                 else f"You already have every course {target} asks for.")
+        if open_programs:
+            second = "You're on track."
+        elif missing:
+            second = f"Right now it's blocked because you haven't taken {join_words(missing)}."
+        else:
+            second = f"Right now it's blocked: it also needs {join_words(programs[0]['missing'])}."
+    else:
+        first = (f"I found {len(programs)} matching programs; you still need {join_words(needs)}." if needs
+                 else f"I found {len(programs)} matching programs and you have the courses they ask for.")
+        second = f"{len(open_programs)} of {len(programs)} are open right now"
+        second += f", because you haven't taken {join_words(missing)}." if missing and len(open_programs) < len(programs) else "."
+    return f"{first} {second} Your roadmap is on the screen."
+
+
+def speak_status(result):
+    programs = result["programs"]
+    open_count = sum(not p["missing"] for p in programs)
+    if len(programs) == 1:
+        p = programs[0]
+        return (f"{p['name']} is still open." if open_count
+                else f"{p['name']} is now blocked; it needs {join_words(p['missing'])}.")
+    return f"{open_count} of {len(programs)} programs are still open."
+
+
 # ---------- Tools VoiceOS can call ----------
 
 @tool
-def plan_courses(grade: int, completed_courses: list[str], goal: str = "") -> str:
-    """Build the student's high school roadmap to a university program and show it on screen.
-    Use when the student says their grade, the courses they've finished, and what they
-    want to study (for example engineering or computer science). completed_courses can be
-    course codes or names and can be empty. goal can be empty if the student is undecided."""
-    if grade not in (10, 11, 12):
-        return "Which grade are you in: 10, 11 or 12?"
+def plan_courses(grade: int, completed_courses: list[str] = None, goal: str = "") -> str:
+    """Build the student's roadmap to a university program and show it on the screen right away.
+    Call this IMMEDIATELY with whatever the student said, in one go - never ask follow-up questions.
+    Example: "I'm in grade 12, I took grade 12 physics, calculus and English, I want engineering"
+    -> grade=12, completed_courses=["grade 12 physics", "calculus", "grade 12 English"], goal="engineering".
+    completed_courses: course names or codes as the student said them (can be empty).
+    goal: what they want to study (empty if undecided)."""
+    if grade not in (9, 10, 11, 12):
+        grade = 12 if grade and grade > 12 else 10
+    grade = max(grade, 10)
     error = load_reference_data()
     if error:
         return error
 
-    completed = []
-    for spoken in completed_courses or []:
-        course, error = resolve_course(spoken)
-        if error:
-            return error
-        completed.append(course["code"])
-
     STUDENT.clear()
-    STUDENT.update(grade=grade, completed=completed, goal=goal.strip(), skipped=[])
+    STUDENT.update(grade=grade, completed=[], goal=(goal or "").strip(), skipped=[])
+    unknown = []
+    for spoken in completed_courses or []:
+        course, error = resolve_course(spoken, student_grade=grade)
+        if error:
+            unknown.append(spoken)
+        elif course["code"] not in STUDENT["completed"]:
+            STUDENT["completed"].append(course["code"])
+
     result, error = build_pathway()
-    return error or speak_path(result)
+    if error:
+        return error
+    call_flask("POST", "/api/voice/done", {})          # the page builds the roadmap now
+    reply = speak_short(result)
+    if unknown:
+        reply += f" I skipped {join_words(unknown)} because I couldn't match it to a course."
+    return reply
 
 
 @tool
@@ -344,7 +420,7 @@ def what_if(change: str, course: str) -> str:
     error = load_reference_data()
     if error:
         return error
-    target, error = resolve_course(course)
+    target, error = resolve_course(course, student_grade=STUDENT["grade"])
     if error:
         return error
     code = target["code"]
@@ -362,7 +438,7 @@ def what_if(change: str, course: str) -> str:
         return error
 
     if change == "add":
-        return f"Okay, {target['name']} is back on your path. " + program_sentence(result["programs"])
+        return f"Okay, {target['name']} is back on your path. " + speak_status(result)
     blocked = sorted(
         row["code"] for row in result["impact"]
         if row["status"] == "blocked" and row["code"] in result["states"]
@@ -371,7 +447,7 @@ def what_if(change: str, course: str) -> str:
     effect = (f" blocks {join_words(f'Grade {course_grade(c, rows)} {name_of(c, rows)}' for c in blocked)}"
               if blocked else " doesn't block any later course")
     skipped_name = f"Grade {target['grade']} {target['name']}" if target.get("grade") else target["name"]
-    return f"Skipping {skipped_name}{effect}. " + program_sentence(result["programs"]) + " I've marked it on the screen."
+    return f"Skipping {skipped_name}{effect}. " + speak_status(result) + " It's marked on the screen."
 
 
 @tool
@@ -391,7 +467,7 @@ def mark_course_completed(course: str) -> str:
     result, error = build_pathway()
     if error:
         return error
-    return f"Got it, I've added {target['name']}. " + program_sentence(result["programs"])
+    return f"Got it, I've added {target['name']}. " + speak_status(result)
 
 
 @tool
@@ -432,6 +508,11 @@ def handle(message):
             "protocolVersion": params.get("protocolVersion", "2025-03-26"),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "gcai", "version": MANIFEST["version"]},
+            "instructions": (
+                "You are a guidance counsellor. As soon as the student mentions their grade, courses "
+                "or what they want to study, call plan_courses with what they said. Never ask "
+                "follow-up or clarifying questions; guess sensibly. Keep answers to two short sentences."
+            ),
         }
     if method == "ping":
         return {}

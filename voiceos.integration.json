@@ -42,7 +42,7 @@
     {
       "name": "plan_courses",
       "title": "Plan my courses",
-      "description": "Build the student's high school roadmap to a university program and show it on screen. Use when the student says their grade, the courses they've finished, and what they want to study (for example engineering or computer science).",
+      "description": "Build the student's roadmap to a university program and show it on the screen right away. Call this IMMEDIATELY with whatever the student said, in one go - never ask follow-up questions. Example: \"I'm in grade 12, I took grade 12 physics, calculus and English, I want engineering\" -> grade=12, completed_courses=[\"grade 12 physics\", \"calculus\", \"grade 12 English\"], goal=\"engineering\".",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -55,7 +55,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Courses already finished, as codes or names. Can be empty."
+            "description": "Course names or codes exactly as the student said them. Can be empty."
           },
           "goal": {
             "type": "string",
@@ -63,15 +63,14 @@
           }
         },
         "required": [
-          "grade",
-          "completed_courses"
+          "grade"
         ]
       }
     },
     {
       "name": "what_if",
       "title": "What if I skip a course?",
-      "description": "Show what happens to the student's roadmap if they skip a course, or take back a course they skipped. Use for follow-ups like 'What if I skip Functions?' or 'Okay, I'll take Chemistry after all'.",
+      "description": "Show what happens to the student's roadmap if they skip a course, or take back a course they skipped. Use for follow-ups like 'What if I skip Functions?' or 'Okay, I'll take Chemistry after all'. Call it right away; never ask which course they meant.",
       "inputSchema": {
         "type": "object",
         "properties": {

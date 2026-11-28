@@ -17,7 +17,7 @@
     <div class="hero-content">
       <p class="eyebrow">AI guidance counsellor · High school → university → career</p>
       <!-- APP NAME: placeholder – change this one word when the team picks a name -->
-      <h1 class="title">GCai</h1>
+      <h1 class="title">Pathways</h1>
       <p class="tagline">Tell us what you want to study. We'll map the courses that get you there.</p>
       <a href="#planner" class="cta">Start planning <span>→</span></a>
     </div>
@@ -66,7 +66,8 @@
       <li><span>Change your mind</span>“Okay, I'll take Functions after all.”</li>
     </ol>
 
-    <a href="voiceos://" class="secondary-btn">Open VoiceOS</a>
+    <button type="button" class="secondary-btn" id="voice-start">Start talking</button>
+    <p class="voice-shortcut-hint">Or press <kbd id="voice-shortcut">Control + Option</kbd> twice</p>
 
     <!-- Filled in live from the conversation (GET /api/latest) -->
     <div class="voice-heard" id="voice-heard" hidden>

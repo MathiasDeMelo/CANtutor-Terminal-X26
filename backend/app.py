@@ -1,6 +1,8 @@
 """Flask API for the course planner."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from flask import Flask, request, send_from_directory
@@ -62,6 +64,52 @@ def latest():
     if LATEST_VOICE["request"] is None:
         return {"error": "No voice plan yet."}, 404
     return LATEST_VOICE
+
+
+# VoiceOS starts an Agent conversation when its Agent shortcut is double-tapped.
+# A web page can't press keys, but this local backend can (macOS only, and the app
+# running Flask needs Accessibility permission). The page falls back to showing the shortcut.
+VOICEOS_CONFIG = Path.home() / "Library/Application Support/VoiceOS/config.json"
+KEY_NAMES = {"control": "control", "option": "option", "command": "command", "shift": "shift"}
+
+
+def voiceos_agent_keys():
+    try:
+        shortcuts = json.loads(VOICEOS_CONFIG.read_text())["settings"]["keyboardShortcuts"]
+        keys = next(s["keys"] for s in shortcuts if s.get("mode") == 3)   # mode 3 = Agent
+        names = [KEY_NAMES.get(key.split("-")[0]) for key in keys]
+        if names and all(names):
+            return names
+    except (OSError, ValueError, KeyError, StopIteration):
+        pass
+    return ["control", "option"]
+
+
+@app.post("/api/voice/start")
+def voice_start():
+    keys = voiceos_agent_keys()
+    label = " + ".join(key.capitalize() for key in keys)
+    if sys.platform != "darwin":
+        return {"started": False, "shortcut": label, "error": "Only works on macOS."}
+    combo = "{" + ", ".join(keys) + "}"
+    script = f"""
+        tell application "VoiceOS" to activate
+        delay 0.3
+        tell application "System Events"
+            repeat 2 times
+                key down {combo}
+                delay 0.06
+                key up {combo}
+                delay 0.12
+            end repeat
+        end tell"""
+    try:
+        result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=6)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return {"started": False, "shortcut": label, "error": str(err)}
+    if result.returncode != 0:
+        return {"started": False, "shortcut": label, "error": result.stderr.strip()}
+    return {"started": True, "shortcut": label}
 
 
 @app.post("/api/plan")

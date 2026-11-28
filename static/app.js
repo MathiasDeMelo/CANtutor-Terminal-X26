@@ -742,11 +742,30 @@ let lastLatestId = null;
 let heardRequest = null;      // latest voice request not yet (or already) drawn
 let roadmapFromVoice = false; // true once the student pressed "Build my roadmap" for voice
 
-// Clicking "Talk to VoiceOS" scrolls to the voice section AND opens the VoiceOS app
-// (voiceos:// is the link VoiceOS registers on the Mac; the browser asks once).
-voiceCard.addEventListener("click", () => {
-  setTimeout(() => { window.location.href = "voiceos://"; }, 400);
-});
+// Clicking "Talk to VoiceOS" scrolls to the voice section and asks Flask to start a
+// VoiceOS Agent conversation (it double-taps VoiceOS's Agent shortcut on this Mac).
+// If that isn't allowed, we open the app and show the shortcut to press instead.
+const voiceShortcut = document.getElementById("voice-shortcut");
+
+async function startVoiceConversation() {
+  voiceStatus.textContent = "Opening VoiceOS…";
+  try {
+    const response = await fetch("/api/voice/start", { method: "POST" });
+    const result = await response.json();
+    voiceShortcut.textContent = result.shortcut || "Control + Option";
+    if (result.started) {
+      voiceStatus.textContent = "VoiceOS is listening. Start talking!";
+      return;
+    }
+  } catch {
+    // Flask unreachable: fall through to opening the app
+  }
+  window.location.href = "voiceos://";
+  voiceStatus.textContent = "Press the shortcut below twice to start talking to VoiceOS.";
+}
+
+voiceCard.addEventListener("click", () => setTimeout(startVoiceConversation, 400));
+document.getElementById("voice-start").addEventListener("click", startVoiceConversation);
 
 function fillFormFrom(request) {
   const gradeRadio = document.querySelector(`input[name="grade"][value="${request.grade}"]`);

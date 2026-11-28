@@ -3732,6 +3732,7 @@
     "grade": 12,
     "name": "Calculus and Vectors",
     "options": [["MHF4U"]],
+    "allows_concurrent_prerequisite": true,
     "source": "https://www.dcp.edu.gov.on.ca/fr/link/Az17OXxoY4h49DAKgRgrHgjOvWgV0lHzjENjDyvAFoEDLxW3oMiownw0j6YXsY4qJzxg2YfRWOGy2lwMInV1EVyKv7f4AOYnP04Ni73XOK6rDNi4QyYMLrQvSlPWVo60ZOHZA0MPKzo7hkG2wvML8JhYNxP8owE4CnK5WrZWQ9T3BoKyErMlfVOL4pNz5niNDr6mv9lGfBx1xpAKxQUrqGNM02RBsjv"
   },
   "MDM4U": {

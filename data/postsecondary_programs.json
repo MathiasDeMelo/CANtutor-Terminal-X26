@@ -1,0 +1,1940 @@
+{
+  "coverage": "verified_program_subset",
+  "checked_on": "2026-11-28",
+  "programs": [
+    {
+      "id": "algoma-anishinaabe-studies",
+      "institution": "Algoma University",
+      "campus": "Sault Ste. Marie",
+      "program": "Anishinaabe Studies",
+      "credential": "Bachelor of Arts",
+      "fields": ["indigenous studies", "anishinaabe", "humanities"],
+      "source": "https://algomau.ca/admissions/admissions-requirements/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 65,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "algoma-computer-science-coop",
+      "institution": "Algoma University",
+      "campus": "Sault Ste. Marie",
+      "program": "Computer Science (Co-op)",
+      "credential": "Bachelor of Computer Science",
+      "fields": ["computing", "computer science", "programming", "technology"],
+      "source": "https://algomau.ca/admissions/admissions-requirements/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Additional Grade 12 mathematics",
+          "options": ["MCV4U", "MDM4U"]
+        }
+      ]
+    },
+    {
+      "id": "algoma-law-and-justice",
+      "institution": "Algoma University",
+      "campus": "Sault Ste. Marie",
+      "program": "Law and Justice",
+      "credential": "Bachelor of Arts",
+      "fields": ["law", "justice", "social sciences"],
+      "source": "https://algomau.ca/admissions/admissions-requirements/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 65,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "algoma-music",
+      "institution": "Algoma University",
+      "campus": "Sault Ste. Marie",
+      "program": "Music",
+      "credential": "Bachelor of Arts",
+      "fields": ["music", "arts", "performance"],
+      "source": "https://algomau.ca/admissions/admissions-requirements/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 65,
+      "additional_requirements": ["An admission interview is required."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "algoma-social-work",
+      "institution": "Algoma University",
+      "campus": "Sault Ste. Marie or Timmins",
+      "program": "Social Work",
+      "credential": "Bachelor of Social Work",
+      "fields": ["social work", "community services", "social sciences"],
+      "source": "https://algomau.ca/admissions/admissions-requirements/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "brock-psychology-ba",
+      "institution": "Brock University",
+      "campus": "St. Catharines",
+      "program": "Psychology (BA)",
+      "credential": "Bachelor of Arts",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://brocku.ca/programs/undergraduate/psychology/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "brock-nursing",
+      "institution": "Brock University",
+      "campus": "St. Catharines",
+      "program": "Nursing",
+      "credential": "BScN",
+      "fields": ["nursing", "healthcare", "health sciences"],
+      "source": "https://ouinfo.ca/programs/bns/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"],
+          "minimum_mark": 75
+        },
+        {
+          "label": "Grade 12 Biology",
+          "options": ["SBI4U"],
+          "minimum_mark": 75
+        },
+        {
+          "label": "Grade 12 Chemistry",
+          "options": ["SCH4U"],
+          "minimum_mark": 75
+        },
+        {
+          "label": "Grade 12 university mathematics",
+          "options": ["MHF4U", "MCV4U", "MDM4U"],
+          "minimum_mark": 75
+        }
+      ]
+    },
+    {
+      "id": "carleton-computer-science",
+      "institution": "Carleton University",
+      "campus": "Ottawa",
+      "program": "Computer Science",
+      "credential": "Bachelor of Computer Science",
+      "fields": ["computing", "computer science", "programming", "technology"],
+      "source": "https://ouinfo.ca/programs/cod/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        }
+      ]
+    },
+    {
+      "id": "guelph-psychology-ba",
+      "institution": "University of Guelph",
+      "campus": "Guelph",
+      "program": "Psychology (BA, co-op option)",
+      "credential": "Bachelor of Arts",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://ouinfo.ca/programs/gps/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "hearst-psychologie",
+      "institution": "Université de Hearst",
+      "program": "Arts – Psychologie",
+      "credential": "Baccalauréat ès arts",
+      "fields": ["psychology", "social sciences", "behavioural science", "psychologie", "français"],
+      "source": "https://www.ouinfo.ca/programs/hearst/lhz",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Français de 12e année",
+          "options": ["FRA4U"]
+        }
+      ]
+    },
+    {
+      "id": "lakehead-psychology-ba",
+      "institution": "Lakehead University",
+      "campus": "Thunder Bay or Orillia",
+      "program": "Psychology (BA)",
+      "credential": "Bachelor of Arts",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://ouinfo.ca/programs/aam/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "lakehead-psychology-bsc",
+      "institution": "Lakehead University",
+      "campus": "Thunder Bay",
+      "program": "Psychology (BSc)",
+      "credential": "Bachelor of Science",
+      "fields": ["psychology", "social sciences", "behavioural science", "science"],
+      "source": "https://ouinfo.ca/programs/aam/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Two approved Grade 12 mathematics or science courses",
+          "options": ["MCV4U", "MDM4U", "SBI4U", "SCH4U", "SPH4U"],
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "laurentian-psychology-ba",
+      "institution": "Laurentian University",
+      "campus": "Sudbury",
+      "program": "Psychology (BA)",
+      "credential": "Bachelor of Arts",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://ouinfo.ca/programs/lpy/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "laurentian-computer-science",
+      "institution": "Laurentian University",
+      "campus": "Sudbury",
+      "program": "Computer Science",
+      "credential": "Bachelor of Computer Science",
+      "fields": ["computing", "computer science", "programming", "technology"],
+      "source": "https://ouinfo.ca/programs/lcs/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Additional Grade 12 mathematics",
+          "options": ["MCV4U", "MDM4U"]
+        }
+      ]
+    },
+    {
+      "id": "mcmaster-humanities-i",
+      "institution": "McMaster University",
+      "campus": "Hamilton",
+      "program": "Humanities I",
+      "credential": "BA entry program",
+      "fields": ["humanities", "arts", "history", "literature", "languages"],
+      "source": "https://ouinfo.ca/programs/mh/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "nipissing-arts",
+      "institution": "Nipissing University",
+      "campus": "North Bay",
+      "program": "Arts (undeclared)",
+      "credential": "Bachelor of Arts",
+      "fields": ["humanities", "arts", "history", "literature", "languages"],
+      "source": "https://ouinfo.ca/programs/pa/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        }
+      ]
+    },
+    {
+      "id": "nipissing-nursing",
+      "institution": "Nipissing University",
+      "campus": "North Bay",
+      "program": "Nursing",
+      "credential": "BScN",
+      "fields": ["nursing", "healthcare", "health sciences"],
+      "source": "https://ouinfo.ca/programs/psn/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "additional_requirements": ["Grade 12 university mathematics is recommended. Check the current intake's nursing deadlines."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Grade 12 Biology",
+          "options": ["SBI4U"]
+        },
+        {
+          "label": "Grade 12 Chemistry",
+          "options": ["SCH4U"]
+        }
+      ]
+    },
+    {
+      "id": "ocad-drawing-painting",
+      "institution": "OCAD University",
+      "campus": "Toronto",
+      "program": "Drawing & Painting",
+      "credential": "BFA",
+      "fields": ["visual arts", "fine arts", "drawing", "painting", "portfolio"],
+      "source": "https://ouinfo.ca/programs/hdp/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "additional_requirements": ["A portfolio is required."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EWC4U", "ETS4U", "EAE4U", "EAC4U", "EAL4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "id": "ocad-graphic-design",
+      "institution": "OCAD University",
+      "campus": "Toronto",
+      "program": "Graphic Design",
+      "credential": "BDes",
+      "fields": ["design", "graphic design", "visual communication", "portfolio"],
+      "source": "https://ouinfo.ca/programs/hgd/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "additional_requirements": ["A portfolio is required."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EWC4U", "ETS4U", "EAE4U", "EAC4U", "EAL4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "id": "ontario-francais-communications",
+      "institution": "Université de l’Ontario français",
+      "campus": "Toronto",
+      "program": "Communications et médias numériques",
+      "credential": "Baccalauréat spécialisé",
+      "fields": ["communications", "digital media", "médias numériques", "français"],
+      "source": "https://ouinfo.ca/fr/programmes/zg/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "additional_requirements": ["Three years of French-language secondary education or accepted proof of French proficiency are required."],
+      "course_requirements": [
+        {
+          "label": "Français de 12e année",
+          "options": ["FRA4U", "FIF4U", "FEF4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "id": "ontario-tech-psychology-ba",
+      "institution": "Ontario Tech University",
+      "campus": "Oshawa",
+      "program": "Psychology – Developmental and Psychological Science",
+      "credential": "Bachelor of Arts",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://ouinfo.ca/programs/dpg/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "ontario-tech-accounting",
+      "institution": "Ontario Tech University",
+      "campus": "Oshawa",
+      "program": "Accounting",
+      "credential": "BCom",
+      "fields": ["business", "accounting", "finance"],
+      "source": "https://ouinfo.ca/programs/dbg/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"],
+          "minimum_mark": 60
+        },
+        {
+          "label": "Grade 12 university mathematics",
+          "options": ["MHF4U", "MCV4U", "MDM4U"],
+          "minimum_mark": 60
+        }
+      ]
+    },
+    {
+      "id": "ottawa-computer-science",
+      "institution": "University of Ottawa",
+      "campus": "Ottawa",
+      "program": "Computer Science (4 years)",
+      "credential": "BSc (Honours)",
+      "fields": ["computing", "computer science", "programming", "technology"],
+      "source": "https://ouinfo.ca/programs/orc/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "additional_requirements": ["The two prerequisite mathematics courses need a combined average of at least 70%."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English or French",
+          "options": ["ENG4U", "FRA4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        }
+      ]
+    },
+    {
+      "id": "queens-arts",
+      "institution": "Queen's University",
+      "campus": "Kingston",
+      "program": "Arts",
+      "credential": "Bachelor of Arts",
+      "fields": ["humanities", "arts", "history", "literature", "languages"],
+      "source": "https://ouinfo.ca/programs/qa/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English or accepted Francophone equivalent",
+          "options": ["ENG4U", "EAE4U", "FRA4U"]
+        }
+      ]
+    },
+    {
+      "id": "queens-computing",
+      "institution": "Queen's University",
+      "campus": "Kingston",
+      "program": "Computing",
+      "credential": "Bachelor of Computing (Honours)",
+      "fields": ["computing", "computer science", "programming", "technology"],
+      "source": "https://ouinfo.ca/programs/qd/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English or accepted Francophone equivalent",
+          "options": ["ENG4U", "EAE4U", "FRA4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        }
+      ]
+    },
+    {
+      "id": "utoronto-humanities",
+      "institution": "University of Toronto",
+      "campus": "St. George",
+      "program": "Humanities",
+      "credential": "BA entry category",
+      "fields": ["humanities", "arts", "history", "literature", "languages"],
+      "source": "https://ouinfo.ca/programs/tah/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "utoronto-mississauga-humanities",
+      "institution": "University of Toronto",
+      "campus": "Mississauga",
+      "program": "Humanities",
+      "credential": "BA entry category",
+      "fields": ["humanities", "arts", "history", "literature", "languages"],
+      "source": "https://ouinfo.ca/programs/tmh/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "trent-psychology-ba",
+      "institution": "Trent University",
+      "program": "Psychology (BA)",
+      "credential": "Bachelor of Arts",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://ouinfo.ca/programs/rcp/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"],
+          "minimum_mark": 60
+        }
+      ]
+    },
+    {
+      "id": "trent-biomedical-science",
+      "institution": "Trent University",
+      "program": "Biomedical Science",
+      "credential": "Bachelor of Science",
+      "fields": ["biomedical science", "biology", "health sciences", "science"],
+      "source": "https://ouinfo.ca/programs/rbs/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"],
+          "minimum_mark": 60
+        },
+        {
+          "label": "Grade 12 Biology",
+          "options": ["SBI4U"]
+        },
+        {
+          "label": "Grade 12 Chemistry",
+          "options": ["SCH4U"]
+        },
+        {
+          "label": "Advanced Functions or Calculus and Vectors",
+          "options": ["MHF4U", "MCV4U"]
+        }
+      ]
+    },
+    {
+      "id": "waterloo-honours-arts",
+      "institution": "University of Waterloo",
+      "campus": "Waterloo",
+      "program": "Honours Arts (Regular or Co-op)",
+      "credential": "Bachelor of Arts",
+      "fields": ["humanities", "arts", "history", "literature", "languages", "social sciences"],
+      "source": "https://ouinfo.ca/programs/wa/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "additional_requirements": ["Check the requirements of the intended major, such as prior language study for some French courses."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 university English",
+          "options": ["ENG4U", "EWC4U", "ETS4U", "EAE4U", "EAC4U", "EAL4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "id": "western-arts-humanities",
+      "institution": "Western University",
+      "campus": "London",
+      "program": "Arts and Humanities",
+      "credential": "BA entry program",
+      "fields": ["humanities", "arts", "history", "literature", "languages"],
+      "source": "https://ouinfo.ca/programs/ea/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "additional_requirements": ["Fine Arts applicants need a portfolio. Check the requirements for specialized streams."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "laurier-psychology-ba",
+      "institution": "Wilfrid Laurier University",
+      "program": "Psychology (BA)",
+      "credential": "Bachelor of Arts",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://ouinfo.ca/programs/uzn/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"],
+          "minimum_mark": 60
+        },
+        {
+          "label": "Grade 11 U/M functions or Grade 12 university mathematics",
+          "options": ["MCF3M", "MCR3U", "MHF4U", "MCV4U", "MDM4U"],
+          "minimum_mark": 60
+        }
+      ]
+    },
+    {
+      "id": "windsor-psychology",
+      "institution": "University of Windsor",
+      "campus": "Windsor",
+      "program": "Psychology",
+      "credential": "Bachelor of Arts",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://ouinfo.ca/programs/nkh/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "id": "york-nursing",
+      "institution": "York University",
+      "campus": "Keele",
+      "program": "Nursing (Direct Entry)",
+      "credential": "BScN",
+      "fields": ["nursing", "healthcare", "health sciences"],
+      "source": "https://ouinfo.ca/programs/yhw/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"],
+          "minimum_mark": 70
+        },
+        {
+          "label": "Grade 12 university mathematics",
+          "options": ["MHF4U", "MCV4U", "MDM4U"],
+          "minimum_mark": 70
+        },
+        {
+          "label": "Grade 12 Biology",
+          "options": ["SBI4U"],
+          "minimum_mark": 70
+        },
+        {
+          "label": "Grade 12 Chemistry or Physics",
+          "options": ["SCH4U", "SPH4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "id": "sheridan-computer-programming",
+      "institution": "Sheridan College",
+      "program": "Computer Programming",
+      "credential": "Ontario College Diploma",
+      "fields": ["computing", "computer programming", "software development", "technology"],
+      "source": "https://www.sheridancollege.ca/programs/computer-programming",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        },
+        {
+          "label": "Grade 11 U/M or Grade 12 C/U mathematics",
+          "options": ["MCF3M", "MCR3U", "MAP4C", "MCT4C", "MHF4U", "MCV4U", "MDM4U"],
+          "minimum_marks": {
+            "MAP4C": 70
+          }
+        }
+      ]
+    },
+    {
+      "id": "conestoga-computer-programming",
+      "institution": "Conestoga College",
+      "program": "Computer Programming",
+      "credential": "Ontario College Diploma",
+      "fields": ["computing", "computer programming", "software development", "technology"],
+      "source": "https://www.conestogac.on.ca/fulltime/computer-programming/admissions",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        },
+        {
+          "label": "Grade 12 mathematics",
+          "options": ["MAP4C", "MCT4C", "MHF4U", "MCV4U", "MDM4U"],
+          "minimum_marks": {
+            "MCT4C": 60,
+            "MAP4C": 60,
+            "MHF4U": 50,
+            "MCV4U": 50,
+            "MDM4U": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": "durham-computer-programming",
+      "institution": "Durham College",
+      "campus": "Oshawa",
+      "program": "Computer Programming",
+      "credential": "Ontario College Diploma",
+      "fields": ["computing", "computer programming", "software development", "technology"],
+      "source": "https://durhamcollege.ca/programs/computer-programming-two-year",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        },
+        {
+          "label": "Grade 12 mathematics",
+          "options": ["MAP4C", "MCT4C", "MHF4U", "MCV4U", "MDM4U"]
+        }
+      ]
+    },
+    {
+      "id": "niagara-culinary-skills",
+      "institution": "Niagara College",
+      "campus": "Niagara-on-the-Lake",
+      "program": "Culinary Skills",
+      "credential": "Ontario College Certificate",
+      "fields": ["culinary", "cooking", "hospitality"],
+      "source": "https://www.niagaracollege.ca/culinaryarts/program/culinary-skills/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "ENG4E"]
+        }
+      ]
+    },
+    {
+      "id": "niagara-culinary-management",
+      "institution": "Niagara College",
+      "campus": "Niagara-on-the-Lake",
+      "program": "Culinary Management (Co-op)",
+      "credential": "Ontario College Diploma",
+      "fields": ["culinary", "cooking", "hospitality"],
+      "source": "https://www.niagaracollege.ca/culinaryarts/program/culinary-management/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "george-brown-culinary-management",
+      "institution": "George Brown Polytechnic",
+      "campus": "Toronto",
+      "program": "Culinary Management",
+      "credential": "Ontario College Diploma",
+      "fields": ["culinary", "cooking", "hospitality"],
+      "source": "https://www.georgebrown.ca/programs/culinary-management-program-h100",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "fanshawe-business-insurance",
+      "institution": "Fanshawe College",
+      "program": "Business – Insurance",
+      "credential": "Ontario College Diploma",
+      "fields": ["business", "insurance", "finance"],
+      "source": "https://www.fanshawec.ca/programs/bin3-business-insurance/current",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        },
+        {
+          "label": "Grade 11 C/M/U or Grade 12 C/U mathematics",
+          "options": ["MBF3C", "MCF3M", "MCR3U", "MAP4C", "MCT4C", "MHF4U", "MCV4U", "MDM4U"],
+          "minimum_marks": {
+            "MBF3C": 60,
+            "MCF3M": 60,
+            "MCR3U": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "georgian-business-accounting",
+      "institution": "Georgian College",
+      "program": "Business Administration – Accounting",
+      "credential": "Ontario College Advanced Diploma",
+      "fields": ["business", "accounting", "finance"],
+      "source": "https://cat.georgiancollege.ca/programs/baac/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        },
+        {
+          "label": "Grade 11 or 12 C/M/U mathematics",
+          "options": ["MBF3C", "MCF3M", "MCR3U", "MAP4C", "MCT4C", "MHF4U", "MCV4U", "MDM4U"],
+          "minimum_marks": {
+            "MBF3C": 60,
+            "MCF3M": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "confederation-aircraft-maintenance",
+      "institution": "Confederation College",
+      "campus": "Thunder Bay",
+      "program": "Aviation Technician – Aircraft Maintenance",
+      "credential": "Ontario College Diploma",
+      "fields": ["aviation", "aircraft maintenance", "trades"],
+      "source": "https://www.confederationcollege.ca/program/aviation-technician-aircraft-maintenance/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        },
+        {
+          "label": "Grade 11 M/U or Grade 12 C/U mathematics",
+          "options": ["MCF3M", "MCR3U", "MAP4C", "MCT4C", "MHF4U", "MCV4U", "MDM4U"]
+        }
+      ]
+    },
+    {
+      "id": "fleming-forestry-technician",
+      "institution": "Fleming College",
+      "program": "Forestry Technician – Adaptive Practices (Co-op)",
+      "credential": "Ontario College Diploma",
+      "fields": ["forestry", "environment", "natural resources", "trades"],
+      "source": "https://flemingcollege.ca/programs/forestry-technician-adaptive-practices-co-op",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "additional_requirements": ["Check Fleming's diploma course-stream requirements and equivalencies."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 college English",
+          "options": ["ENG4C"]
+        },
+        {
+          "label": "Grade 11 or 12 college mathematics",
+          "options": ["MBF3C", "MAP4C", "MCT4C"]
+        }
+      ],
+      "campus": "Frost Campus, Lindsay"
+    },
+    {
+      "id": "st-lawrence-carpentry-techniques",
+      "institution": "St. Lawrence College",
+      "campus": "Kingston",
+      "program": "Carpentry Techniques",
+      "credential": "Ontario College Certificate",
+      "fields": ["carpentry", "construction", "trades"],
+      "source": "https://www.stlawrencecollege.ca/programs/carpentry-techniques/full-time/kingston",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "ENG4E"]
+        },
+        {
+          "label": "Grade 11 mathematics",
+          "options": ["MBF3C", "MCF3M", "MCR3U", "MEL3E"]
+        }
+      ]
+    },
+    {
+      "id": "boreal-early-childhood-education",
+      "institution": "Collège Boréal",
+      "program": "Early Childhood Education",
+      "credential": "Ontario College Diploma",
+      "fields": ["early childhood education", "child care", "education", "petite enfance", "français"],
+      "source": "https://collegeboreal.ca/en/programme/early-childhood-education/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "additional_requirements": ["Check the language and placement requirements for the intended campus."],
+      "course_requirements": [
+        {
+          "label": "Français de 12e année",
+          "options": ["FIF4U", "FRA4C", "FRA4U"]
+        }
+      ]
+    },
+    {
+      "id": "fnti-indigenous-sustainable-food-systems",
+      "institution": "FNTI",
+      "program": "Indigenous Sustainable Food Systems",
+      "credential": "Bachelor of Indigenous Sustainable Food Systems (Honours)",
+      "fields": ["indigenous studies", "food systems", "food sovereignty", "agriculture", "environment"],
+      "source": "https://www.fnti.net/bisfs",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "additional_requirements": ["A statement of intent is required. The program gives Indigenous applicants priority."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "id": "oshki-early-childhood-education",
+      "institution": "Oshki-Pimache-O-Win: The Wenjack Education Institute",
+      "program": "Early Childhood Education",
+      "credential": "Ontario College Diploma",
+      "fields": ["early childhood education", "child care", "education"],
+      "source": "https://www.oshki.ca/programs/early-childhood-education-diploma-program",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "additional_requirements": ["Confirm the availability and placement requirements for the intended intake."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        }
+      ]
+    },
+    {
+      "id": "anishinabek-practical-nursing-munsee",
+      "institution": "Anishinabek Educational Institute",
+      "campus": "Munsee-Delaware",
+      "program": "Practical Nursing",
+      "credential": "Ontario College Diploma",
+      "fields": ["nursing", "healthcare", "health sciences"],
+      "source": "https://aeipostsecondary.ca/programs/practical-nursing-diploma-program-munsee/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "additional_requirements": ["The institute lists additional health and clinical placement requirements. Confirm intake availability."],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "EAE4C", "EAE4U"]
+        },
+        {
+          "label": "Grade 12 mathematics",
+          "options": ["MAP4C", "MCT4C", "MHF4U", "MCV4U", "MDM4U"]
+        },
+        {
+          "label": "Senior college or university Chemistry",
+          "options": ["SCH4C", "SCH3U", "SCH4U"]
+        },
+        {
+          "label": "Senior college or university Biology",
+          "options": ["SBI3C", "SBI3U", "SBI4U"]
+        }
+      ]
+    },
+    {
+      "id": "guelph-humber-psychology",
+      "institution": "University of Guelph",
+      "campus": "University of Guelph-Humber, Toronto",
+      "program": "Psychology",
+      "credential": "Honours BA in Psychology and Diploma in General Arts and Science",
+      "fields": ["psychology", "social sciences", "behavioural science"],
+      "source": "https://www.guelphhumber.ca/admission/ontario-high-school",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        }
+      ],
+      "additional_requirements": ["The program page lists an admission average above 70%."]
+    },
+    {
+      "id": "seven-generations-early-childhood-education",
+      "institution": "Seven Generations Education Institute",
+      "program": "Early Childhood Education (Evenings and Weekends)",
+      "credential": "Ontario College Diploma",
+      "fields": ["early childhood education", "child care", "education"],
+      "source": "https://www.7generations.org/programs/early-childhood-education/",
+      "entry": "Ontario secondary school applicant, first year",
+      "requires_ossd": true,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        }
+      ],
+      "additional_requirements": ["Check the current intake and placement requirements."]
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "additional_requirements": [
+        "Check the competitive admission average for the intended intake."
+      ],
+      "general_admission_source": "https://www.torontomu.ca/admissions/undergraduate/requirements/ontario/",
+      "id": "tmu-computer-science",
+      "program": "Computer Science",
+      "credential": "BSc (Honours)",
+      "fields": [
+        "computing",
+        "computer science",
+        "software development",
+        "programming",
+        "technology"
+      ],
+      "source": "https://www.torontomu.ca/programs/undergraduate/computer-science/",
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U", "ETS4U", "EWC4U", "EAL4U", "EAC4U"],
+          "minimum_mark": 70
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"],
+          "minimum_mark": 70
+        },
+        {
+          "label": "Calculus or Data Management",
+          "options": ["MCV4U", "MDM4U"],
+          "minimum_mark": 70
+        },
+        {
+          "label": "Grade 12 U science",
+          "options": ["SPH4U", "SCH4U", "SBI4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "additional_requirements": [
+        "Check the competitive admission average for the intended intake."
+      ],
+      "general_admission_source": "https://www.torontomu.ca/admissions/undergraduate/requirements/ontario/",
+      "id": "tmu-business-management",
+      "program": "Business Management",
+      "credential": "BComm (Honours)",
+      "fields": [
+        "business",
+        "commerce",
+        "administration",
+        "management"
+      ],
+      "source": "https://www.torontomu.ca/tedrogersschool/business-management/students/admission-requirements/",
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U", "ETS4U", "EWC4U", "EAL4U", "EAC4U"],
+          "minimum_mark": 70
+        },
+        {
+          "label": "Grade 12 U mathematics",
+          "options": ["MCV4U", "MHF4U", "MDM4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "minimum_grade12_um": 6,
+      "minimum_average": 70,
+      "additional_requirements": [
+        "Check the competitive admission average for the intended intake."
+      ],
+      "general_admission_source": "https://www.torontomu.ca/admissions/undergraduate/requirements/ontario/",
+      "id": "tmu-psychology",
+      "program": "Psychology",
+      "credential": "BA (Honours)",
+      "fields": [
+        "psychology",
+        "social sciences",
+        "behaviour",
+        "mental health"
+      ],
+      "source": "https://www.torontomu.ca/programs/undergraduate/psychology/",
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U", "ETS4U", "EWC4U", "EAL4U", "EAC4U"],
+          "minimum_mark": 70
+        }
+      ]
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-aerospace-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Aerospace Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "aerospace"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-biomedical-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Biomedical Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "biomedical"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-chemical-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Chemical Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "chemical"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-civil-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Civil Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "civil"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-computer-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Computer Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "computer",
+        "computing",
+        "computer science",
+        "software development",
+        "programming",
+        "technology"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-electrical-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Electrical Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "electrical"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-industrial-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Industrial Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "industrial"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-mechanical-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Mechanical Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "mechanical"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "tmu-mechatronics-engineering",
+      "institution": "Toronto Metropolitan University",
+      "campus": "Toronto",
+      "program": "Mechatronics Engineering",
+      "credential": "BEng (Honours)",
+      "fields": [
+        "engineering",
+        "mechatronics"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_average": 80,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        },
+        {
+          "label": "Physics",
+          "options": ["SPH4U"]
+        },
+        {
+          "label": "Chemistry",
+          "options": ["SCH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check the intake-specific overall and prerequisite grades. The faculty lists a prerequisite grade range of 70–75%."
+      ],
+      "source": "https://www.torontomu.ca/engineering-architectural-science/admissions/apply-to-undergraduate-programs/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "waterloo-computer-science",
+      "institution": "University of Waterloo",
+      "campus": "Waterloo",
+      "program": "Computer Science",
+      "credential": "Bachelor of Computer Science",
+      "fields": [
+        "computing",
+        "computer science",
+        "software development",
+        "programming",
+        "technology"
+      ],
+      "minimum_grade12_um": 6,
+      "minimum_grade12_u": 4,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U", "EAE4U", "ETS4U", "EWC4U", "EAL4U", "EAC4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Calculus and Vectors",
+          "options": ["MCV4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Submit the Admission Information Form. Admission is competitive. Confirm accepted Grade 12 U English equivalents with Waterloo."
+      ],
+      "source": "https://uwaterloo.ca/future-students/programs/computer-science"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "york-computer-science-ba",
+      "institution": "York University",
+      "campus": "Keele",
+      "program": "Computer Science",
+      "credential": "BA",
+      "fields": [
+        "computing",
+        "computer science",
+        "software development",
+        "programming",
+        "technology"
+      ],
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Additional Grade 12 U math",
+          "options": ["MCV4U", "MDM4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Minimum math average of 75%, with no math grade below 65%. Check the competitive admission average and final offer conditions."
+      ],
+      "source": "https://futurestudents.yorku.ca/program/computer-science"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "york-computer-science-bsc",
+      "institution": "York University",
+      "campus": "Keele",
+      "program": "Computer Science",
+      "credential": "BSc",
+      "fields": [
+        "computing",
+        "computer science",
+        "software development",
+        "programming",
+        "technology"
+      ],
+      "minimum_grade12_um": 6,
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4U"]
+        },
+        {
+          "label": "Advanced Functions",
+          "options": ["MHF4U"]
+        },
+        {
+          "label": "Additional Grade 12 U math",
+          "options": ["MCV4U", "MDM4U"]
+        },
+        {
+          "label": "Chemistry or Physics",
+          "options": ["SCH4U", "SPH4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Minimum math average of 75%, with no math grade below 65%. Check the competitive admission average and final offer conditions."
+      ],
+      "source": "https://futurestudents.yorku.ca/program/computer-science"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "seneca-cpp",
+      "institution": "Seneca Polytechnic",
+      "campus": "Newnham",
+      "program": "Computer Programming",
+      "credential": "Ontario College Diploma",
+      "fields": [
+        "computing",
+        "computer science",
+        "software development",
+        "programming",
+        "technology"
+      ],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "EAE4C", "EAE4U"]
+        },
+        {
+          "label": "Grade 12 C or U math, or Grade 11 U or M math",
+          "options": ["MCT4C", "MAP4C", "MHF4U", "MCV4U", "MDM4U", "MCR3U", "MCF3M"]
+        }
+      ],
+      "additional_requirements": [
+        "Confirm any course equivalencies or applicable pre-admission testing with Seneca."
+      ],
+      "source": "https://www.senecapolytechnic.ca/programs/fulltime/CPP/admission-requirements.html"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "seneca-cpa",
+      "institution": "Seneca Polytechnic",
+      "campus": "Newnham",
+      "program": "Computer Programming and Analysis",
+      "credential": "Ontario College Advanced Diploma",
+      "fields": [
+        "computing",
+        "computer science",
+        "software development",
+        "programming",
+        "technology"
+      ],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "EAE4C", "EAE4U"]
+        },
+        {
+          "label": "Grade 12 C or U math, or Grade 11 U or M math",
+          "options": ["MCT4C", "MAP4C", "MHF4U", "MCV4U", "MDM4U", "MCR3U", "MCF3M"]
+        }
+      ],
+      "additional_requirements": [
+        "Confirm any course equivalencies or applicable pre-admission testing with Seneca."
+      ],
+      "source": "https://www.senecapolytechnic.ca/programs/fulltime/CPA/admission-requirements.html"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "seneca-ece-king",
+      "institution": "Seneca Polytechnic",
+      "campus": "King",
+      "program": "Early Childhood Education",
+      "credential": "Ontario College Diploma",
+      "fields": [
+        "education",
+        "child care",
+        "teaching",
+        "early childhood"
+      ],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "EAE4C", "EAE4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check program-specific placement and intake requirements."
+      ],
+      "source": "https://www.senecapolytechnic.ca/programs/fulltime/ECE/admission-requirements.html"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "seneca-ece-newnham",
+      "institution": "Seneca Polytechnic",
+      "campus": "Newnham",
+      "program": "Early Childhood Education",
+      "credential": "Ontario College Diploma",
+      "fields": [
+        "education",
+        "child care",
+        "teaching",
+        "early childhood"
+      ],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "EAE4C", "EAE4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check program-specific placement and intake requirements."
+      ],
+      "source": "https://www.senecapolytechnic.ca/programs/fulltime/ECE/admission-requirements.html"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "seneca-ece-online",
+      "institution": "Seneca Polytechnic",
+      "campus": "Online",
+      "program": "Early Childhood Education",
+      "credential": "Ontario College Diploma",
+      "fields": [
+        "education",
+        "child care",
+        "teaching",
+        "early childhood"
+      ],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "EAE4C", "EAE4U"]
+        }
+      ],
+      "additional_requirements": [
+        "Check program-specific placement and intake requirements."
+      ],
+      "source": "https://www.senecapolytechnic.ca/programs/fulltime/ECE/admission-requirements.html"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "algonquin-computer-programming-ottawa",
+      "institution": "Algonquin College",
+      "campus": "Ottawa",
+      "program": "Computer Programming",
+      "credential": "Ontario College Diploma",
+      "fields": [
+        "computing",
+        "computer science",
+        "software development",
+        "programming",
+        "technology"
+      ],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U"]
+        },
+        {
+          "label": "Mathematics",
+          "options": ["MCT4C", "MCR3U", "MAP4C", "MCF3M"],
+          "minimum_marks": {
+            "MAP4C": 80,
+            "MCF3M": 70
+          }
+        }
+      ],
+      "additional_requirements": [
+        "Confirm equivalents with Algonquin College."
+      ],
+      "source": "https://www.algonquincollege.com/sat/program/computer-programming/"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "mohawk-practical-nursing",
+      "institution": "Mohawk College",
+      "campus": "Institute for Applied Health Sciences",
+      "program": "Practical Nursing",
+      "credential": "Ontario College Diploma",
+      "fields": [
+        "health",
+        "health care",
+        "nursing",
+        "science"
+      ],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "EAE4C", "EAE4U"]
+        },
+        {
+          "label": "Grade 11 or 12 C, M or U mathematics",
+          "options": ["MCT4C", "MAP4C", "MHF4U", "MCV4U", "MDM4U", "MCR3U", "MCF3M", "MBF3C"]
+        },
+        {
+          "label": "Grade 11 or 12 C or U biology, chemistry or physics",
+          "options": ["SBI3C", "SBI3U", "SBI4U", "SCH3U", "SCH4C", "SCH4U", "SPH3U", "SPH4C", "SPH4U"],
+          "count": 2
+        }
+      ],
+      "additional_requirements": [
+        "The institution recommends an 85–88% average in the required courses for competitive consideration. Check the placement requirements."
+      ],
+      "source": "https://www.mohawkcollege.ca/programs/health/practical-nursing"
+    },
+    {
+      "requires_ossd": true,
+      "entry": "Ontario secondary school applicant, first year",
+      "id": "snp-practical-nursing",
+      "institution": "Six Nations Polytechnic",
+      "campus": "Brantford",
+      "intake": "2027-05",
+      "program": "Practical Nursing",
+      "credential": "Ontario College Diploma",
+      "fields": [
+        "health",
+        "health care",
+        "nursing",
+        "science"
+      ],
+      "course_requirements": [
+        {
+          "label": "Grade 12 English",
+          "options": ["ENG4C", "ENG4U", "EAE4C", "EAE4U"]
+        },
+        {
+          "label": "Grade 11 or 12 C, M or U mathematics",
+          "options": ["MCT4C", "MAP4C", "MHF4U", "MCV4U", "MDM4U", "MCR3U", "MCF3M", "MBF3C"]
+        },
+        {
+          "label": "Grade 11 or 12 C or U biology, chemistry or physics",
+          "options": ["SBI3C", "SBI3U", "SBI4U", "SCH3U", "SCH4C", "SCH4U", "SPH3U", "SPH4C", "SPH4U"],
+          "count": 2
+        }
+      ],
+      "additional_requirements": [
+        "The institution recommends an 85–88% average in the required courses for competitive consideration. Check the placement requirements."
+      ],
+      "source": "https://www.snpolytechnic.com/program/practical-nursing-715"
+    }
+  ]
+}

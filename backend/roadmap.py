@@ -19,10 +19,16 @@ def project_credits(rules, credits, allow_unknown=False):
         pending -= reachable
 
 
-def build_roadmap(grade, completed, planned=None):
+def build_roadmap(grade, completed, planned=None, *, in_progress=()):
     roadmap = []
     projected = set(completed)
     possible = set(completed)
+    active_courses = {
+        code: COURSES[code]["grade"]
+        for code in in_progress
+        if code in COURSES and COURSES[code]["grade"] is not None
+        and not COURSES[code].get("history_only")
+    }
     for course_grade in range(grade, 13):
         candidates = {
             code: course
@@ -31,6 +37,9 @@ def build_roadmap(grade, completed, planned=None):
             and code not in completed
             and not course.get("history_only")
         }
+        active_credits = {code for code, year in active_courses.items() if year <= course_grade}
+        projected.update(active_credits)
+        possible.update(active_credits)
         if planned:
             rules = {code: candidates[code].get("options") for code in planned & candidates.keys()}
             project_credits(rules, projected)
@@ -38,11 +47,13 @@ def build_roadmap(grade, completed, planned=None):
 
         for code, course in candidates.items():
             options = course.get("options")
-            if options is None:
+            if code in active_courses:
+                status = "in_progress"
+            elif options is None:
                 status = "unknown"
             elif meets_prerequisites(options, completed):
                 status = "eligible"
-            elif planned is None:
+            elif planned is None and not active_courses:
                 status = "conditional"
             elif meets_prerequisites(options, projected):
                 status = "available_if_planned"
